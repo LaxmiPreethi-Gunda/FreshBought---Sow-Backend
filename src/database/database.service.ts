@@ -1,12 +1,48 @@
 import 'dotenv/config';
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
-import mysql from 'mysql2/promise';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import {
+  Pool,
+  type QueryConfigValues,
+  type QueryResult,
+  type QueryResultRow,
+} from 'pg';
 
 @Injectable()
 export class DatabaseService implements OnModuleDestroy {
-  readonly pool = mysql.createPool(process.env.DATABASE_URL!);
+  private readonly logger = new Logger(DatabaseService.name);
+  readonly pool: Pool;
+
+  constructor() {
+    this.pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    this.pool.on('error', (error) => {
+      this.logError('Unexpected error from idle PostgreSQL client', error);
+    });
+  }
+
+  async query<T extends QueryResultRow = QueryResultRow>(
+    text: string,
+    values?: QueryConfigValues<unknown[]>,
+  ): Promise<QueryResult<T>> {
+    try {
+      return await this.pool.query<T, unknown[]>(text, values);
+    } catch (error) {
+      this.logError('PostgreSQL query failed', error);
+      throw error;
+    }
+  }
 
   async onModuleDestroy() {
-    await this.pool.end();
+    try {
+      await this.pool.end();
+    } catch (error) {
+      this.logError('Failed to close PostgreSQL connection pool', error);
+      throw error;
+    }
+  }
+
+  private logError(message: string, error: unknown) {
+    const details =
+      error instanceof Error ? (error.stack ?? error.message) : String(error);
+    this.logger.error(`${message}: ${details}`);
   }
 }

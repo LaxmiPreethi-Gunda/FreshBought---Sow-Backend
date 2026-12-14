@@ -23,8 +23,13 @@ export class UsersService {
   async create(data: { email: string; name: string }) {
     try {
       return await this.usersRepository.create(data);
-    } catch (error: any) {
-      if (error.code === 'ER_DUP_ENTRY') {
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === '23505'
+      ) {
         throw new ConflictException('Email already exists');
       }
       throw error;

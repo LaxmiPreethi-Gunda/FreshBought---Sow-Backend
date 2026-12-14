@@ -1,29 +1,36 @@
 import { Injectable } from '@nestjs/common';
-import type { ResultSetHeader, RowDataPacket } from 'mysql2';
 import { DatabaseService } from '../../database/database.service.js';
+
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+}
 
 @Injectable()
 export class UsersRepository {
   constructor(private readonly db: DatabaseService) {}
 
   async findAll() {
-    const [rows] = await this.db.pool.execute<RowDataPacket[]>('SELECT * FROM users');
-    return rows;
+    const result = await this.db.query<User>('SELECT * FROM users');
+    return result.rows;
   }
 
-  async findById(id: number) {
-    const [rows] = await this.db.pool.execute<RowDataPacket[]>(
-      'SELECT * FROM users WHERE id = ?',
+  async findById(id: number): Promise<User | undefined> {
+    const result = await this.db.query<User>(
+      'SELECT * FROM users WHERE id = $1',
       [id],
     );
-    return rows[0];
+    return result.rows[0];
   }
 
-  async create(data: { email: string; name: string }) {
-    const [result] = await this.db.pool.execute<ResultSetHeader>(
-      'INSERT INTO users (email, name) VALUES (?, ?)',
+  async create(data: { email: string; name: string }): Promise<User> {
+    const result = await this.db.query<User>(
+      'INSERT INTO users (email, name) VALUES ($1, $2) RETURNING id, email, name',
       [data.email, data.name],
     );
-    return { id: result.insertId, ...data };
+    const user = result.rows[0];
+    if (!user) throw new Error('User insert did not return a row');
+    return user;
   }
 }
