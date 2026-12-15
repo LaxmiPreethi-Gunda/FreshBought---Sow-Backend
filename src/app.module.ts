@@ -3,6 +3,7 @@ import { createObserveModule } from '@nestjs/observe';
 import { UsersModule } from './modules/users/users.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
+import { StripeWebhookModule } from './modules/stripe-webhook/stripe-webhook.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -19,6 +20,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     AdminModule,
     PaymentsModule,
+    StripeWebhookModule
   ],
   // controllers: [AppController],
   // providers: [AppService],

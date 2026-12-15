@@ -526,3 +526,8 @@ CREATE TABLE audits (
     user_agent TEXT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE payments
+ADD COLUMN stripe_checkout_session_id VARCHAR(255) UNIQUE,
+ADD COLUMN failure_reason TEXT,
+ADD COLUMN payment_method_details JSONB DEFAULT '{}'::JSONB;
