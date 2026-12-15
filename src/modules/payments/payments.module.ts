@@ -6,8 +6,8 @@ import { ConfigModule } from '@nestjs/config';
 import { PaymentRepository } from './payment.repository.js';
 
 @Module({
-  imports: [DatabaseModule,ConfigModule],
+  imports: [DatabaseModule, ConfigModule],
   controllers: [PaymentsController],
-  providers: [PaymentsService,PaymentRepository],
+  providers: [PaymentsService, PaymentRepository],
 })
 export class PaymentsModule {}

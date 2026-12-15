@@ -1,16 +1,19 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
-import { DatabaseService } from "../../database/database.service.js";
-import { Stripe } from "stripe";
-
-
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { DatabaseService } from '../../database/database.service.js';
+import { Stripe } from 'stripe';
 
 @Injectable()
 export class StripeWebhookRepository {
-    constructor(private readonly db: DatabaseService){}
+  constructor(private readonly db: DatabaseService) {}
 
-    async webhookTransaction(event:Stripe.Event,session:Stripe.Checkout.Session,paymentId:string,orderId:string,paymentIntentId:string) {
-
-        this.db.withTransaction(async(client) => {
+  async webhookTransaction(
+    event: Stripe.Event,
+    session: Stripe.Checkout.Session,
+    paymentId: string,
+    orderId: string,
+    paymentIntentId: string,
+  ) {
+    this.db.withTransaction(async (client) => {
       //  Store event for idempotency
       const eventResult = await client.query(
         `
@@ -27,13 +30,7 @@ export class StripeWebhookRepository {
         DO NOTHING
         RETURNING webhook_event_id
         `,
-        [
-          'stripe',
-          event.id,
-          event.type,
-          paymentId,
-          JSON.stringify(event),
-        ],
+        ['stripe', event.id, event.type, paymentId, JSON.stringify(event)],
       );
 
       // If the event already exists, do not process it again
@@ -70,20 +67,15 @@ export class StripeWebhookRepository {
       const payment = result.rows[0];
 
       // Validate amount and currency
-      const expectedAmount = Math.round(
-        Number(payment.total_amount) * 100,
-      );
+      const expectedAmount = Math.round(Number(payment.total_amount) * 100);
 
       if (
         session.amount_total !== expectedAmount ||
         session.currency?.toUpperCase() !==
           payment.order_currency.toUpperCase() ||
-        payment.currency.toUpperCase() !==
-          payment.order_currency.toUpperCase()
+        payment.currency.toUpperCase() !== payment.order_currency.toUpperCase()
       ) {
-        throw new BadRequestException(
-          'Payment amount or currency mismatch',
-        );
+        throw new BadRequestException('Payment amount or currency mismatch');
       }
 
       //  Mark payment captured
@@ -98,11 +90,7 @@ export class StripeWebhookRepository {
             updated_at = CURRENT_TIMESTAMP
           WHERE payment_id = $3
           `,
-          [
-            paymentIntentId,
-            Number(payment.total_amount),
-            paymentId,
-          ],
+          [paymentIntentId, Number(payment.total_amount), paymentId],
         );
       }
 
@@ -146,8 +134,6 @@ export class StripeWebhookRepository {
       );
 
       return { received: true, processed: true };
-     
-        })
-       
-    }
+    });
+  }
 }

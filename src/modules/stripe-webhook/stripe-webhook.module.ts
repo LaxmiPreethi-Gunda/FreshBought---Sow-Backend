@@ -5,8 +5,8 @@ import { DatabaseService } from '../../database/database.service.js';
 import { StripeWebhookRepository } from './stripe-webhook.repository.js';
 
 @Module({
-  imports:[DatabaseService],
+  imports: [DatabaseService],
   controllers: [StripeWebhookController],
-  providers: [StripeWebhookService,StripeWebhookRepository]
+  providers: [StripeWebhookService, StripeWebhookRepository],
 })
 export class StripeWebhookModule {}

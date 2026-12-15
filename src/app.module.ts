@@ -20,7 +20,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     AdminModule,
     PaymentsModule,
-    StripeWebhookModule
+    StripeWebhookModule,
   ],
   // controllers: [AppController],
   // providers: [AppService],

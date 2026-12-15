@@ -1,7 +1,4 @@
-import {
-  Injectable,
-  BadRequestException,
-} from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
 import { StripeWebhookRepository } from './stripe-webhook.repository.js';
@@ -12,17 +9,14 @@ export class StripeWebhookService {
 
   constructor(
     private readonly configService: ConfigService,
-    private readonly stripeWebhookRepository:StripeWebhookRepository
+    private readonly stripeWebhookRepository: StripeWebhookRepository,
   ) {
     this.stripe = new Stripe(
       this.configService.getOrThrow<string>('STRIPE_SECRET_KEY'),
     );
   }
 
-  async handleEvent(
-    signature: string,
-    rawBody: Buffer,
-  ) {
+  async handleEvent(signature: string, rawBody: Buffer) {
     let event: Stripe.Event;
 
     //  Verify came from Stripe
@@ -30,9 +24,7 @@ export class StripeWebhookService {
       event = this.stripe.webhooks.constructEvent(
         rawBody,
         signature,
-        this.configService.getOrThrow<string>(
-          'STRIPE_WEBHOOK_SECRET',
-        ),
+        this.configService.getOrThrow<string>('STRIPE_WEBHOOK_SECRET'),
       );
     } catch {
       throw new BadRequestException('Invalid Stripe signature');
@@ -65,7 +57,13 @@ export class StripeWebhookService {
       throw new BadRequestException('Missing payment details');
     }
 
-  const result = await this.stripeWebhookRepository.webhookTransaction(event,session,paymentId,orderId,paymentIntentId)
-  return result;
+    const result = await this.stripeWebhookRepository.webhookTransaction(
+      event,
+      session,
+      paymentId,
+      orderId,
+      paymentIntentId,
+    );
+    return result;
   }
 }

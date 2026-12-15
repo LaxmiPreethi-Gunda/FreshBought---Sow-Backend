@@ -32,15 +32,15 @@ export class DatabaseService implements OnModuleDestroy {
     }
   }
 
-    async withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
+  async withTransaction<T>(fn: (client: PoolClient) => Promise<T>): Promise<T> {
     const client = await this.pool.connect();
     try {
-      await client.query("BEGIN");
+      await client.query('BEGIN');
       const result = await fn(client);
-      await client.query("COMMIT");
+      await client.query('COMMIT');
       return result;
     } catch (err) {
-      await client.query("ROLLBACK");
+      await client.query('ROLLBACK');
       throw err;
     } finally {
       client.release();
