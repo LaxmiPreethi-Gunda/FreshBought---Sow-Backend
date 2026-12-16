@@ -52,3 +52,33 @@ CREATE TABLE user_roles (
     PRIMARY KEY (user_id, role_id)
 );
 
+
+ALTER TABLE users
+ADD COLUMN avatar_url TEXT,
+ADD COLUMN email_verified_at TIMESTAMP,
+ADD COLUMN phone_verified_at TIMESTAMP,
+ADD COLUMN last_login_at TIMESTAMP,
+ADD COLUMN deleted_at TIMESTAMP;
+
+
+CREATE TABLE driver_profiles (
+    driver_id UUID PRIMARY KEY
+        REFERENCES users(user_id) ON DELETE CASCADE,
+
+    vehicle_type VARCHAR(50),
+    vehicle_registration VARCHAR(50),
+    license_number VARCHAR(100),
+
+    availability_status VARCHAR(20) DEFAULT 'offline'
+        CHECK (availability_status IN (
+            'online', 'offline', 'busy'
+        )),
+
+    verification_status VARCHAR(20) DEFAULT 'pending'
+        CHECK (verification_status IN (
+            'pending', 'verified', 'rejected'
+        )),
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

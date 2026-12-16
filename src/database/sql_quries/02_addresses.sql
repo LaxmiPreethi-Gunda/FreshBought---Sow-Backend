@@ -48,3 +48,13 @@ CREATE TABLE slots (
     UNIQUE (zone_id, delivery_date, start_time)
 );
 
+ALTER TABLE addresses
+ADD COLUMN address_label VARCHAR(30) DEFAULT 'Home',
+ADD COLUMN is_default BOOLEAN DEFAULT FALSE,
+ADD COLUMN recipient_name VARCHAR(100),
+ADD COLUMN recipient_phone VARCHAR(20),
+ADD COLUMN delivery_instructions TEXT;
+
+CREATE UNIQUE INDEX idx_one_default_address
+ON addresses(user_id)
+WHERE is_default = TRUE;

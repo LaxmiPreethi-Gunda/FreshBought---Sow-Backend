@@ -32,6 +32,15 @@ CREATE TABLE roles (
     staff_mfa_required BOOLEAN DEFAULT FALSE
 );
 
+CREATE TABLE user_roles (
+    user_id UUID REFERENCES users(user_id)
+        ON DELETE CASCADE,
+    role_id UUID REFERENCES roles(role_id)
+        ON DELETE CASCADE,
+    assigned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, role_id)
+);
+
 CREATE TABLE addresses (
     address_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(user_id)
@@ -531,3 +540,47 @@ ALTER TABLE payments
 ADD COLUMN stripe_checkout_session_id VARCHAR(255) UNIQUE,
 ADD COLUMN failure_reason TEXT,
 ADD COLUMN payment_method_details JSONB DEFAULT '{}'::JSONB;
+
+
+ALTER TABLE addresses
+ADD COLUMN address_label VARCHAR(30) DEFAULT 'Home',
+ADD COLUMN is_default BOOLEAN DEFAULT FALSE,
+ADD COLUMN recipient_name VARCHAR(100),
+ADD COLUMN recipient_phone VARCHAR(20),
+ADD COLUMN delivery_instructions TEXT;
+
+CREATE UNIQUE INDEX idx_one_default_address
+ON addresses(user_id)
+WHERE is_default = TRUE;
+
+
+
+CREATE TABLE driver_profiles (
+    driver_id UUID PRIMARY KEY
+        REFERENCES users(user_id) ON DELETE CASCADE,
+
+    vehicle_type VARCHAR(50),
+    vehicle_registration VARCHAR(50),
+    license_number VARCHAR(100),
+
+    availability_status VARCHAR(20) DEFAULT 'offline'
+        CHECK (availability_status IN (
+            'online', 'offline', 'busy'
+        )),
+
+    verification_status VARCHAR(20) DEFAULT 'pending'
+        CHECK (verification_status IN (
+            'pending', 'verified', 'rejected'
+        )),
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+
+ALTER TABLE users
+ADD COLUMN avatar_url TEXT,
+ADD COLUMN email_verified_at TIMESTAMP,
+ADD COLUMN phone_verified_at TIMESTAMP,
+ADD COLUMN last_login_at TIMESTAMP,
+ADD COLUMN deleted_at TIMESTAMP;

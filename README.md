@@ -28,7 +28,7 @@ parameterized SQL queries with the `pg` driver; it does not use an ORM.
    npm run start:dev
    ```
 
-The API listens on port `3000` by default. Set `PORT` in `.env` to change it.
+The API listens on port `5000` by default. Set `PORT` in `.env` to change it.
 The `GET /users/testing` route is available as a basic test route.
 
 ## Database setup
@@ -99,7 +99,7 @@ Create the repository file yourself and register it in the feature module.
 | Variable                                     | Purpose                                |
 | -------------------------------------------- | -------------------------------------- |
 | `DATABASE_URL`                               | PostgreSQL connection string           |
-| `PORT`                                       | HTTP port; defaults to `3000`          |
+| `PORT`                                       | HTTP port; defaults to `5000`          |
 | `OBSERVE_APP_KEY`, `OBSERVE_APP_SECRET`      | Optional NestJS Observe credentials    |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Stripe configuration placeholders      |
 | `FRONTEND_URL`                               | Frontend URL configuration placeholder |
