@@ -1,30 +1,34 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { UsersService } from './users.service.js';
+import {
+  createUserSchema,
+  updateprofileSchema,
+  userIdSchema,
+  type CreateUser,
+  type UpdateProfile
+} from './users.schemas.js';
 
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  @Get('testing') //path will be localhots:3000/users/testing
-  test() {
-    return this.usersService.test();
+  @Get('/me/:id')
+  findOne(@Param('id', { schema: userIdSchema }) userId: string) {
+    return this.usersService.findOne(userId);
   }
 
-  @Get()
-  findAll() {
-    //call finall fn in services which calls findall fn in repository 
-    // result will come from repository --> services --> conrollers --> frontend
-    // reverse in request cycle 
-    return this.usersService.findAll();
+  @Patch('/me/:id')
+  updateOne(
+    @Param('id', {schema: userIdSchema}) userId: string,
+    @Body({schema: updateprofileSchema}) body: UpdateProfile
+  )
+  {
+    return this.usersService.updateOne(userId,body);
   }
 
-  @Get(':id')
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.usersService.findOne(id);
+  @Delete('/me/:id')
+  deleteOne(@Param('id', {schema: userIdSchema}) userId: string) {
+    //find one and delete
   }
 
-  @Post()
-  create(@Body() body: { email: string; name: string }) {
-    return this.usersService.create(body);
-  }
 }

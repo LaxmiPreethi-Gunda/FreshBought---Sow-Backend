@@ -1,36 +1,69 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { DatabaseService } from '../../database/database.service.js';
+import { UpdateProfile } from './users.schemas.js';
+
+type UserStatus = 'active' | 'inactive' | 'suspended';
 
 export interface User {
-  id: number;
+  id: string;
+  full_name: string;
   email: string;
-  name: string;
+  phone: string | null;
+  status: UserStatus | null;
+  avatar_url: string | null;
+  mfa_enabled: boolean | null;
+  created_at: Date | null;
+  updated_at: Date | null;
+}
+
+
+const userColumns =
+  'user_id, full_name, email, phone, status, mfa_enabled, created_at, updated_at';
+
+function mapUser(row: User): User {
+  return {
+    id: row.id,
+    full_name: row.full_name,
+    email: row.email,
+    phone: row.phone,
+    status: row.status,
+    avatar_url: row.avatar_url,
+    mfa_enabled: row.mfa_enabled,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
 }
 
 @Injectable()
 export class UsersRepository {
   constructor(private readonly db: DatabaseService) {}
 
-  async findAll() {
-    const result = await this.db.query<User>('SELECT * FROM users');
-    return result.rows;
+  async findById(userId: string): Promise<User | undefined> {
+    const result = await this.db.query<User>(
+      `SELECT ${userColumns} FROM users WHERE user_id = $1`,
+      [userId],
+    );
+    const row = result.rows[0];
+    return row ? mapUser(row) : undefined;
   }
 
-  async findById(id: number): Promise<User | undefined> {
-    const result = await this.db.query<User>(
-      'SELECT * FROM users WHERE id = $1',
-      [id],
+  async updateById(userId:string, body:UpdateProfile){
+
+    const allowed = ["full_name","avatar_url"] as const;
+
+    const fields = allowed.filter((f) => body[f] !== undefined);
+
+    if (fields.length === 0) {
+      throw new BadRequestException("At least one feild is required")
+}
+    const clause = fields.map((f,i) => `"${f}" = $${i+1}`).join(", ")
+    const values = fields.map((f) => body[f]);
+
+    const result = await this.db.query(
+      `UPDATE users SET ${clause} WHERE id = $${fields.length + 1} RETURNING ${userColumns}`,
+      [...values, userId]
     );
-    return result.rows[0];
+    return result;
   }
 
-  async create(data: { email: string; name: string }): Promise<User> {
-    const result = await this.db.query<User>(
-      'INSERT INTO users (email, name) VALUES ($1, $2) RETURNING id, email, name',
-      [data.email, data.name],
-    );
-    const user = result.rows[0];
-    if (!user) throw new Error('User insert did not return a row');
-    return user;
-  }
 }

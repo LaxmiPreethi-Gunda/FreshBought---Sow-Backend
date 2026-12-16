@@ -11,7 +11,7 @@ export class PaymentsController {
   @Post('checkout/:orderId')
   async checkout(@Param('orderId') orderId: string, @Req() req: Request) {
     // Assumes auth middleware attaches req.user.
-    const userId = (req as any).user.user_id || 'testing_Id';
+    const userId = (req as any).user.user_id;
 
     return this.paymentsService.createCheckout(orderId, userId);
   }
