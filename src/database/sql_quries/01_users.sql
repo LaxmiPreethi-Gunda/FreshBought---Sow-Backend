@@ -1,38 +1,42 @@
+-- Active: 1791627803521@@127.0.0.1@5432@freshbought2
 --Manages customer and staff accounts, their verified contact details, account status, and permissions.
-
 
 --Stores registered user information.
 
 CREATE TABLE users (
-    user_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     full_name VARCHAR(100) NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
     phone VARCHAR(20) UNIQUE,
-    password_hash TEXT NOT NULL,
+    password_hash TEXT,
     status VARCHAR(20) DEFAULT 'active'
         CHECK (status IN ('active', 'inactive', 'suspended')),
     mfa_enabled BOOLEAN DEFAULT FALSE,
+    avatar_url TEXT,
+    email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    email_verified_at TIMESTAMP,
+    phone_verified_at TIMESTAMP,
+    last_login_at TIMESTAMP,
+    deleted_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 --Stores verified email addresses and phone numbers.
 
-CREATE TABLE user_contacts (
-    contact_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(user_id)
-        ON DELETE CASCADE,
-    contact_type VARCHAR(10) NOT NULL
-        CHECK (contact_type IN ('email', 'phone')),
-    contact_value VARCHAR(255) NOT NULL,
-    is_verified BOOLEAN DEFAULT FALSE,
-    verified_at TIMESTAMP,
-    UNIQUE (user_id, contact_type, contact_value)
-);
-
+-- CREATE TABLE user_contacts (
+--     contact_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+--     user_id UUID NOT NULL REFERENCES users(id)
+--         ON DELETE CASCADE,
+--     contact_type VARCHAR(10) NOT NULL
+--         CHECK (contact_type IN ('email', 'phone')),
+--     contact_value VARCHAR(255) NOT NULL,
+--     is_verified BOOLEAN DEFAULT FALSE,
+--     verified_at TIMESTAMP,
+--     UNIQUE (user_id, contact_type, contact_value)
+-- );
 
 --Stores available roles and their permission sets.
-
 
 CREATE TABLE roles (
     role_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -44,7 +48,7 @@ CREATE TABLE roles (
 --Connects users with their assigned roles. A user can have multiple roles.
 
 CREATE TABLE user_roles (
-    user_id UUID REFERENCES users(user_id)
+    user_id UUID REFERENCES users(id)
         ON DELETE CASCADE,
     role_id UUID REFERENCES roles(role_id)
         ON DELETE CASCADE,
@@ -52,18 +56,9 @@ CREATE TABLE user_roles (
     PRIMARY KEY (user_id, role_id)
 );
 
-
-ALTER TABLE users
-ADD COLUMN avatar_url TEXT,
-ADD COLUMN email_verified_at TIMESTAMP,
-ADD COLUMN phone_verified_at TIMESTAMP,
-ADD COLUMN last_login_at TIMESTAMP,
-ADD COLUMN deleted_at TIMESTAMP;
-
-
 CREATE TABLE driver_profiles (
     driver_id UUID PRIMARY KEY
-        REFERENCES users(user_id) ON DELETE CASCADE,
+        REFERENCES users(id) ON DELETE CASCADE,
 
     vehicle_type VARCHAR(50),
     vehicle_registration VARCHAR(50),
@@ -82,3 +77,62 @@ CREATE TABLE driver_profiles (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE session (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    expires_at TIMESTAMP NOT NULL,
+    token TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ip_address TEXT,
+    user_agent TEXT,
+
+    user_id UUID NOT NULL
+        REFERENCES users(id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_session_user_id ON session(user_id);
+
+CREATE TABLE account (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    account_id TEXT NOT NULL,
+    provider_id TEXT NOT NULL,
+
+    user_id UUID NOT NULL
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    access_token TEXT,
+    refresh_token TEXT,
+    id_token TEXT,
+
+    access_token_expires_at TIMESTAMP,
+    refresh_token_expires_at TIMESTAMP,
+
+    scope TEXT,
+    password TEXT,
+
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE(provider_id, account_id)
+);
+
+CREATE INDEX idx_account_user_id ON account(user_id);
+
+CREATE TABLE verification (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    identifier TEXT NOT NULL,
+    value TEXT NOT NULL,
+
+    expires_at TIMESTAMP NOT NULL,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_verification_identifier
+ON verification(identifier);

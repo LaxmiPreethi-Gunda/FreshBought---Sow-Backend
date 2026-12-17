@@ -1,25 +1,29 @@
 --Manages customer delivery addresses, delivery zones, zone fees, and available delivery slots.
 
-
 --Stores customer addresses and their geolocation details.
-
 
 CREATE TABLE addresses (
     address_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(user_id)
+    user_id UUID NOT NULL REFERENCES users(id)
         ON DELETE CASCADE,
     address_line TEXT NOT NULL,
     city VARCHAR(100) NOT NULL,
     state VARCHAR(100) NOT NULL,
     postal_code VARCHAR(10) NOT NULL,
+    address_label VARCHAR(30) DEFAULT 'Home',
+    is_default BOOLEAN DEFAULT FALSE,
+    recipient_name VARCHAR(100),
+    recipient_phone VARCHAR(20),
+    delivery_instructions TEXT,
+    country VARCHAR(100) DEFAULT 'Canada',
     latitude DECIMAL(10,7),
     longitude DECIMAL(10,7),
     is_eligible BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 --Defines delivery zones, their fees, and delivery capacity.
-
 
 CREATE TABLE zones (
     zone_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -32,7 +36,6 @@ CREATE TABLE zones (
 );
 
 --Stores available delivery time slots for each zone.
-
 
 CREATE TABLE slots (
     slot_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -48,19 +51,6 @@ CREATE TABLE slots (
     UNIQUE (zone_id, delivery_date, start_time)
 );
 
-ALTER TABLE addresses
-ADD COLUMN address_label VARCHAR(30) DEFAULT 'Home',
-ADD COLUMN is_default BOOLEAN DEFAULT FALSE,
-ADD COLUMN recipient_name VARCHAR(100),
-ADD COLUMN recipient_phone VARCHAR(20),
-ADD COLUMN delivery_instructions TEXT;
-
 CREATE UNIQUE INDEX idx_one_default_address
 ON addresses(user_id)
 WHERE is_default = TRUE;
-
-ALTER TABLE addresses
-ADD COLUMN country VARCHAR(100) DEFAULT 'Canada';
-
-ALTER TABLE addresses
-Add COLUMN updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;

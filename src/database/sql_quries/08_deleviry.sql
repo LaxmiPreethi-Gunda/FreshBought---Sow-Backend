@@ -1,15 +1,11 @@
-
 --Manages delivery assignments, driver information, delivery routes, delivery progress and proof of delivery.
 
-
-
 --Stores delivery assignments for customer orders.
-
 
 CREATE TABLE delivery_tasks (
     delivery_task_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id UUID NOT NULL UNIQUE REFERENCES orders(order_id),
-    driver_user_id UUID REFERENCES users(user_id),
+    driver_user_id UUID REFERENCES users(id),
     zone_id UUID REFERENCES zones(zone_id),
     slot_id UUID REFERENCES slots(slot_id),
     route_sequence INT,
@@ -34,11 +30,7 @@ CREATE TABLE delivery_tasks (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-
-
 --Stores the history of delivery status changes and driver activities.
-
 
 CREATE TABLE delivery_events (
     delivery_event_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -50,7 +42,7 @@ CREATE TABLE delivery_events (
     event_location JSONB DEFAULT '{}'::JSONB,
     latitude DECIMAL(10,7),
     longitude DECIMAL(10,7),
-    recorded_by UUID REFERENCES users(user_id),
+    recorded_by UUID REFERENCES users(id),
     event_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     proof_image_url TEXT,
     issue_code VARCHAR(50)

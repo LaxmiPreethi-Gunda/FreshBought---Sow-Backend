@@ -1,12 +1,6 @@
-
-
-
 --Manages available seafood stock, stock increases and decreases, and temporary stock reservations for customer orders.
 
-
-
 --Records every stock movement, including stock received, sold, adjusted, damaged or returned.
-
 
 CREATE TABLE inventory_movements (
     movement_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -26,21 +20,18 @@ CREATE TABLE inventory_movements (
         CHECK (quantity_delta <> 0),
     cause TEXT,
     reference_id UUID,
-    actor_user_id UUID REFERENCES users(user_id),
+    actor_user_id UUID REFERENCES users(id),
     idempotency_token VARCHAR(150) UNIQUE NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-
 --Stores stock temporarily reserved for a customer or order.
-
 
 CREATE TABLE reservations (
     reservation_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     lot_id UUID NOT NULL REFERENCES lots(lot_id),
     product_id UUID NOT NULL REFERENCES products(product_id),
-    user_id UUID NOT NULL REFERENCES users(user_id),
+    user_id UUID NOT NULL REFERENCES users(id),
     cart_id UUID,
     order_id UUID,
     reserved_quantity DECIMAL(12,3) NOT NULL

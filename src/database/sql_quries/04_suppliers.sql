@@ -1,8 +1,6 @@
 --Manages seafood suppliers, purchase orders, received stock batches, quality checks and product traceability.
 
-
 --Stores supplier information and contact details.
-
 
 CREATE TABLE suppliers (
     supplier_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -21,10 +19,7 @@ CREATE TABLE suppliers (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-
 --Stores orders placed by FreshBought with suppliers to purchase seafood products.
-
 
 CREATE TABLE purchase_orders (
     purchase_order_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -48,10 +43,7 @@ CREATE TABLE purchase_orders (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-
 --Stores each received seafood batch, including its origin, dates, quality-control status and storage location.
-
 
 CREATE TABLE lots (
     lot_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

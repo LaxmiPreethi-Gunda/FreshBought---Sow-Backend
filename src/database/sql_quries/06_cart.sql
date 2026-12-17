@@ -1,13 +1,10 @@
 --Manages customer shopping carts, selected products, order placement, product quantities, final weights and order price snapshots.
 
-
-
 --Stores customer shopping cart information.
-
 
 CREATE TABLE carts (
     cart_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(user_id)
+    user_id UUID NOT NULL REFERENCES users(id)
         ON DELETE CASCADE,
     status VARCHAR(20) DEFAULT 'active'
         CHECK (status IN ('active', 'converted', 'abandoned')),
@@ -18,11 +15,7 @@ CREATE TABLE carts (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-
-
 --Stores individual products added to a customer's cart.
-
 
 CREATE TABLE cart_items (
     cart_item_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -40,16 +33,12 @@ CREATE TABLE cart_items (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-
-
 --Stores the main order information after a customer places an order.
-
 
 CREATE TABLE orders (
     order_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_number VARCHAR(50) UNIQUE NOT NULL,
-    user_id UUID NOT NULL REFERENCES users(user_id),
+    user_id UUID NOT NULL REFERENCES users(id),
     address_id UUID REFERENCES addresses(address_id),
     slot_id UUID REFERENCES slots(slot_id),
     order_status VARCHAR(25) DEFAULT 'pending'
@@ -82,9 +71,7 @@ CREATE TABLE orders (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
 --Stores the products belonging to each order, including the requested and final weight and price information.
-
 
 CREATE TABLE order_items (
     order_item_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

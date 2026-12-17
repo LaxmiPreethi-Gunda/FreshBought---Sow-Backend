@@ -1,10 +1,8 @@
-
 -- Stores notifications sent to customers and staff.
-
 
 CREATE TABLE notifications (
     notification_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(user_id)
+    user_id UUID NOT NULL REFERENCES users(id)
         ON DELETE CASCADE,
     order_id UUID REFERENCES orders(order_id),
     notification_type VARCHAR(50) NOT NULL,
@@ -36,9 +34,9 @@ CREATE TABLE notifications (
 CREATE TABLE support_cases (
     support_case_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     case_number VARCHAR(50) UNIQUE NOT NULL,
-    user_id UUID NOT NULL REFERENCES users(user_id),
+    user_id UUID NOT NULL REFERENCES users(id),
     order_id UUID REFERENCES orders(order_id),
-    assigned_staff_id UUID REFERENCES users(user_id),
+    assigned_staff_id UUID REFERENCES users(id),
     case_type VARCHAR(50) NOT NULL
         CHECK (case_type IN (
             'order_issue',
@@ -73,7 +71,7 @@ CREATE TABLE support_case_messages (
     support_case_id UUID NOT NULL
         REFERENCES support_cases(support_case_id)
         ON DELETE CASCADE,
-    sender_user_id UUID REFERENCES users(user_id),
+    sender_user_id UUID REFERENCES users(id),
     message TEXT NOT NULL,
     attachment_url TEXT,
     sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -83,7 +81,7 @@ CREATE TABLE support_case_messages (
 
 CREATE TABLE audits (
     audit_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    actor_user_id UUID REFERENCES users(user_id),
+    actor_user_id UUID REFERENCES users(id),
     action VARCHAR(100) NOT NULL,
     entity_type VARCHAR(100) NOT NULL,
     entity_id UUID,

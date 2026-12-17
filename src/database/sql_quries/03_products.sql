@@ -1,6 +1,4 @@
-
 --Manages products, their different variants, pricing information, preparation options, and availability.
-
 
 --Stores the main product information.
 
@@ -22,7 +20,6 @@ CREATE TABLE products (
 
 --Stores different variations of a product.
 
-
 CREATE TABLE variants (
     variant_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     product_id UUID NOT NULL REFERENCES products(product_id)
@@ -36,7 +33,6 @@ CREATE TABLE variants (
 
 --Stores preparation choices available for products, along with their additional charges.
 
-
 CREATE TABLE prep_options (
     prep_option_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     product_id UUID NOT NULL REFERENCES products(product_id)
@@ -46,4 +42,3 @@ CREATE TABLE prep_options (
     preparation_fee DECIMAL(10,2) DEFAULT 0,
     is_available BOOLEAN DEFAULT TRUE
 );
-

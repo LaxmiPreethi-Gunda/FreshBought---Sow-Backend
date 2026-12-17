@@ -1,29 +1,33 @@
--- Active: 1791627803521@@127.0.0.1@5432@freshbought
-
-
+-- Active: 1791627803521@@127.0.0.1@5432@freshbought2
 CREATE TABLE users (
-    user_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     full_name VARCHAR(100) NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
     phone VARCHAR(20) UNIQUE,
-    password_hash TEXT NOT NULL,
+    password_hash TEXT,
     status VARCHAR(20) DEFAULT 'active'
         CHECK (status IN ('active', 'inactive', 'suspended')),
     mfa_enabled BOOLEAN DEFAULT FALSE,
+    avatar_url TEXT,
+    email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    email_verified_at TIMESTAMP,
+    phone_verified_at TIMESTAMP,
+    last_login_at TIMESTAMP,
+    deleted_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-CREATE TABLE user_contacts (
-    contact_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(user_id)
-        ON DELETE CASCADE,
-    contact_type VARCHAR(10) NOT NULL
-        CHECK (contact_type IN ('email', 'phone')),
-    contact_value VARCHAR(255) NOT NULL,
-    is_verified BOOLEAN DEFAULT FALSE,
-    verified_at TIMESTAMP,
-    UNIQUE (user_id, contact_type, contact_value)
-);
+-- CREATE TABLE user_contacts (
+--     contact_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+--     user_id UUID NOT NULL REFERENCES users(id)
+--         ON DELETE CASCADE,
+--     contact_type VARCHAR(10) NOT NULL
+--         CHECK (contact_type IN ('email', 'phone')),
+--     contact_value VARCHAR(255) NOT NULL,
+--     is_verified BOOLEAN DEFAULT FALSE,
+--     verified_at TIMESTAMP,
+--     UNIQUE (user_id, contact_type, contact_value)
+-- );
 
 CREATE TABLE roles (
     role_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -33,7 +37,7 @@ CREATE TABLE roles (
 );
 
 CREATE TABLE user_roles (
-    user_id UUID REFERENCES users(user_id)
+    user_id UUID REFERENCES users(id)
         ON DELETE CASCADE,
     role_id UUID REFERENCES roles(role_id)
         ON DELETE CASCADE,
@@ -43,16 +47,23 @@ CREATE TABLE user_roles (
 
 CREATE TABLE addresses (
     address_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(user_id)
+    user_id UUID NOT NULL REFERENCES users(id)
         ON DELETE CASCADE,
     address_line TEXT NOT NULL,
     city VARCHAR(100) NOT NULL,
     state VARCHAR(100) NOT NULL,
     postal_code VARCHAR(10) NOT NULL,
+    address_label VARCHAR(30) DEFAULT 'Home',
+    is_default BOOLEAN DEFAULT FALSE,
+    recipient_name VARCHAR(100),
+    recipient_phone VARCHAR(20),
+    delivery_instructions TEXT,
+    country VARCHAR(100) DEFAULT 'Canada',
     latitude DECIMAL(10,7),
     longitude DECIMAL(10,7),
     is_eligible BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE zones (
@@ -195,7 +206,7 @@ CREATE TABLE inventory_movements (
         CHECK (quantity_delta <> 0),
     cause TEXT,
     reference_id UUID,
-    actor_user_id UUID REFERENCES users(user_id),
+    actor_user_id UUID REFERENCES users(id),
     idempotency_token VARCHAR(150) UNIQUE NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -204,7 +215,7 @@ CREATE TABLE reservations (
     reservation_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     lot_id UUID NOT NULL REFERENCES lots(lot_id),
     product_id UUID NOT NULL REFERENCES products(product_id),
-    user_id UUID NOT NULL REFERENCES users(user_id),
+    user_id UUID NOT NULL REFERENCES users(id),
     cart_id UUID,
     order_id UUID,
     reserved_quantity DECIMAL(12,3) NOT NULL
@@ -225,7 +236,7 @@ CREATE TABLE reservations (
 
 CREATE TABLE carts (
     cart_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(user_id)
+    user_id UUID NOT NULL REFERENCES users(id)
         ON DELETE CASCADE,
     status VARCHAR(20) DEFAULT 'active'
         CHECK (status IN ('active', 'converted', 'abandoned')),
@@ -236,9 +247,7 @@ CREATE TABLE carts (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
 --Stores individual products added to a customer's cart.
-
 
 CREATE TABLE cart_items (
     cart_item_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -256,16 +265,12 @@ CREATE TABLE cart_items (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-
-
 --Stores the main order information after a customer places an order.
-
 
 CREATE TABLE orders (
     order_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_number VARCHAR(50) UNIQUE NOT NULL,
-    user_id UUID NOT NULL REFERENCES users(user_id),
+    user_id UUID NOT NULL REFERENCES users(id),
     address_id UUID REFERENCES addresses(address_id),
     slot_id UUID REFERENCES slots(slot_id),
     order_status VARCHAR(25) DEFAULT 'pending'
@@ -298,8 +303,6 @@ CREATE TABLE orders (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-
 CREATE TABLE order_items (
     order_item_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id UUID NOT NULL REFERENCES orders(order_id)
@@ -324,11 +327,10 @@ CREATE TABLE order_items (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
 CREATE TABLE payments (
     payment_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id UUID NOT NULL REFERENCES orders(order_id),
-    user_id UUID NOT NULL REFERENCES users(user_id),
+    user_id UUID NOT NULL REFERENCES users(id),
     payment_provider VARCHAR(50) NOT NULL,
     provider_payment_id VARCHAR(150) UNIQUE,
     payment_method VARCHAR(50),
@@ -350,10 +352,12 @@ CREATE TABLE payments (
             'cancelled'
         )),
     idempotency_key VARCHAR(150) UNIQUE NOT NULL,
+    stripe_checkout_session_id VARCHAR(255) UNIQUE,
+    failure_reason TEXT,
+    payment_method_details JSONB DEFAULT '{}'::JSONB,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
-
 
 CREATE TABLE refunds (
     refund_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -376,7 +380,6 @@ CREATE TABLE refunds (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
 CREATE TABLE webhook_events (
     webhook_event_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     payment_provider VARCHAR(50) NOT NULL,
@@ -397,11 +400,10 @@ CREATE TABLE webhook_events (
     UNIQUE (payment_provider, provider_event_id)
 );
 
-
 CREATE TABLE delivery_tasks (
     delivery_task_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id UUID NOT NULL UNIQUE REFERENCES orders(order_id),
-    driver_user_id UUID REFERENCES users(user_id),
+    driver_user_id UUID REFERENCES users(id),
     zone_id UUID REFERENCES zones(zone_id),
     slot_id UUID REFERENCES slots(slot_id),
     route_sequence INT,
@@ -426,7 +428,6 @@ CREATE TABLE delivery_tasks (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
 CREATE TABLE delivery_events (
     delivery_event_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     delivery_task_id UUID NOT NULL
@@ -437,17 +438,15 @@ CREATE TABLE delivery_events (
     event_location JSONB DEFAULT '{}'::JSONB,
     latitude DECIMAL(10,7),
     longitude DECIMAL(10,7),
-    recorded_by UUID REFERENCES users(user_id),
+    recorded_by UUID REFERENCES users(id),
     event_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     proof_image_url TEXT,
     issue_code VARCHAR(50)
 );
 
-
-
 CREATE TABLE notifications (
     notification_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id UUID NOT NULL REFERENCES users(user_id)
+    user_id UUID NOT NULL REFERENCES users(id)
         ON DELETE CASCADE,
     order_id UUID REFERENCES orders(order_id),
     notification_type VARCHAR(50) NOT NULL,
@@ -474,14 +473,12 @@ CREATE TABLE notifications (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-
 CREATE TABLE support_cases (
     support_case_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     case_number VARCHAR(50) UNIQUE NOT NULL,
-    user_id UUID NOT NULL REFERENCES users(user_id),
+    user_id UUID NOT NULL REFERENCES users(id),
     order_id UUID REFERENCES orders(order_id),
-    assigned_staff_id UUID REFERENCES users(user_id),
+    assigned_staff_id UUID REFERENCES users(id),
     case_type VARCHAR(50) NOT NULL
         CHECK (case_type IN (
             'order_issue',
@@ -509,23 +506,20 @@ CREATE TABLE support_cases (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
-
 CREATE TABLE support_case_messages (
     message_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     support_case_id UUID NOT NULL
         REFERENCES support_cases(support_case_id)
         ON DELETE CASCADE,
-    sender_user_id UUID REFERENCES users(user_id),
+    sender_user_id UUID REFERENCES users(id),
     message TEXT NOT NULL,
     attachment_url TEXT,
     sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-
 CREATE TABLE audits (
     audit_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    actor_user_id UUID REFERENCES users(user_id),
+    actor_user_id UUID REFERENCES users(id),
     action VARCHAR(100) NOT NULL,
     entity_type VARCHAR(100) NOT NULL,
     entity_id UUID,
@@ -536,28 +530,13 @@ CREATE TABLE audits (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-ALTER TABLE payments
-ADD COLUMN stripe_checkout_session_id VARCHAR(255) UNIQUE,
-ADD COLUMN failure_reason TEXT,
-ADD COLUMN payment_method_details JSONB DEFAULT '{}'::JSONB;
-
-
-ALTER TABLE addresses
-ADD COLUMN address_label VARCHAR(30) DEFAULT 'Home',
-ADD COLUMN is_default BOOLEAN DEFAULT FALSE,
-ADD COLUMN recipient_name VARCHAR(100),
-ADD COLUMN recipient_phone VARCHAR(20),
-ADD COLUMN delivery_instructions TEXT;
-
 CREATE UNIQUE INDEX idx_one_default_address
 ON addresses(user_id)
 WHERE is_default = TRUE;
 
-
-
 CREATE TABLE driver_profiles (
     driver_id UUID PRIMARY KEY
-        REFERENCES users(user_id) ON DELETE CASCADE,
+        REFERENCES users(id) ON DELETE CASCADE,
 
     vehicle_type VARCHAR(50),
     vehicle_registration VARCHAR(50),
@@ -577,10 +556,61 @@ CREATE TABLE driver_profiles (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE session (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    expires_at TIMESTAMP NOT NULL,
+    token TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    ip_address TEXT,
+    user_agent TEXT,
 
-ALTER TABLE users
-ADD COLUMN avatar_url TEXT,
-ADD COLUMN email_verified_at TIMESTAMP,
-ADD COLUMN phone_verified_at TIMESTAMP,
-ADD COLUMN last_login_at TIMESTAMP,
-ADD COLUMN deleted_at TIMESTAMP;
+    user_id UUID NOT NULL
+        REFERENCES users(id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX idx_session_user_id ON session(user_id);
+
+CREATE TABLE account (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    account_id TEXT NOT NULL,
+    provider_id TEXT NOT NULL,
+
+    user_id UUID NOT NULL
+        REFERENCES users(id)
+        ON DELETE CASCADE,
+
+    access_token TEXT,
+    refresh_token TEXT,
+    id_token TEXT,
+
+    access_token_expires_at TIMESTAMP,
+    refresh_token_expires_at TIMESTAMP,
+
+    scope TEXT,
+    password TEXT,
+
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE(provider_id, account_id)
+);
+
+CREATE INDEX idx_account_user_id ON account(user_id);
+
+CREATE TABLE verification (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+
+    identifier TEXT NOT NULL,
+    value TEXT NOT NULL,
+
+    expires_at TIMESTAMP NOT NULL,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX idx_verification_identifier
+ON verification(identifier);
