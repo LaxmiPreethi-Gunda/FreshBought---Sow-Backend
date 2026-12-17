@@ -108,6 +108,12 @@ To enable NestJS Observe, run `npx @nestjs/observe link` and follow the
 instructions. It writes the Observe credentials to `.env`. Never commit these
 credentials; provide them as environment variables in production.
 
+## Authentication
+
+See [Authentication documentation](docs/AUTH-README.md) for the Better Auth
+configuration, routes, session flow, OAuth setup, database mappings,
+verification plans, and planned role-based access control.
+
 ## Useful commands
 
 ```bash
