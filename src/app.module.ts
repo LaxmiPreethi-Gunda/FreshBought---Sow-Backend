@@ -1,17 +1,19 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
 import { UsersModule } from './modules/users/users.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
-import { StripeWebhookModule } from './modules/stripe-webhook/stripe-webhook.module.js';
-
+import { AddressesModule } from './modules/addresses/addresses.module.js';
+import { OAuthModule} from "./modules/auth/auth.module.js"
+import {createAuth} from "./lib/auth.js"
+import { AuthModule } from '@thallesp/nestjs-better-auth';
+import { RawBodyMiddleware } from './middleware/raw-boyd-req.js';
+import { DatabaseService } from './database/database.service.js';
+import { DatabaseModule } from './database/database.module.js';
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
   imports: [
-    // Distributed tracing, auto-correlated logs, request/job metrics, error
-    // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
-    // then run `npx @nestjs/observe link` to write your key pair into .env.
     ObserveModule.forRoot({
       appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
@@ -20,9 +22,26 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     AdminModule,
     PaymentsModule,
-    StripeWebhookModule
+    AddressesModule,
+    OAuthModule,
+    AuthModule.forRootAsync({
+      imports: [DatabaseModule],
+      inject: [DatabaseService],
+        useFactory: (databaseService: DatabaseService) => ({
+          auth: createAuth(databaseService.pool),
+          bodyParser: {
+            json: { limit: '2mb' },
+            urlencoded: { limit: '2mb', extended: true },
+            rawBody: true,
+          },
+        }),
+      }),
   ],
-  // controllers: [AppController],
-  // providers: [AppService],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(RawBodyMiddleware)
+      .forRoutes('webhooks/*');
+  }
+}

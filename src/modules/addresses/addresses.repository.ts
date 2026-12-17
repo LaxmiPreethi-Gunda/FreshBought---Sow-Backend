@@ -87,7 +87,7 @@ export class AddressesRepository {
     const placeholders = fields.map((_, index) => `$${index + 1}`).join(', ');
     const values = fields.map((field) => body[field]);
     const result = await this.db.query<AddressRow>(
-      `INSERT INTO addresses (${columns}, user_id) SELECT ${placeholders}, user_id FROM users WHERE user_id = $${fields.length + 1} RETURNING ${addressColumns}`,
+      `INSERT INTO addresses (${columns}, user_id) SELECT ${placeholders}, id FROM users WHERE id = $${fields.length + 1} RETURNING ${addressColumns}`,
       [...values, userId],
     );
     const row = result.rows[0];
@@ -159,7 +159,7 @@ export class AddressesRepository {
   async setDefaultAddress(userId: string, addressId: string): Promise<Address> {
     return this.db.withTransaction(async (client) => {
       const userResult = await client.query(
-        'SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE',
+        'SELECT id FROM users WHERE id = $1 FOR UPDATE',
         [userId],
       );
       if (userResult.rowCount === 0) {

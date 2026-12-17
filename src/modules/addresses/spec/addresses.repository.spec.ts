@@ -54,7 +54,7 @@ describe('AddressesRepository', () => {
 
     expect(query).toHaveBeenCalledWith(
       expect.stringContaining(
-        'INSERT INTO addresses (address_line, city, state, postal_code, recipient_name, recipient_phone, user_id) SELECT $1, $2, $3, $4, $5, $6, user_id FROM users WHERE user_id = $7',
+        'INSERT INTO addresses (address_line, city, state, postal_code, recipient_name, recipient_phone, user_id) SELECT $1, $2, $3, $4, $5, $6, id FROM users WHERE id = $7',
       ),
       [
         addressRow.address_line,
@@ -109,7 +109,7 @@ describe('AddressesRepository', () => {
 
     expect(clientQuery).toHaveBeenNthCalledWith(
       1,
-      'SELECT user_id FROM users WHERE user_id = $1 FOR UPDATE',
+      'SELECT id FROM users WHERE id = $1 FOR UPDATE',
       [userId],
     );
     expect(clientQuery).toHaveBeenNthCalledWith(

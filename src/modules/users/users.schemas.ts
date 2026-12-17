@@ -15,5 +15,4 @@ export const updateprofileSchema = z.strictObject({
 });
 
 export type UpdateProfile = z.infer<typeof updateprofileSchema>;
-
 export type CreateUser = z.infer<typeof createUserSchema>;

@@ -8,7 +8,7 @@ describe('UsersRepository', () => {
     query,
   } as unknown as DatabaseService);
   const userRow = {
-    user_id: '690ef8d8-9946-4f82-a89d-d40d19c3a231',
+    id: '690ef8d8-9946-4f82-a89d-d40d19c3a231',
     full_name: 'Sample User',
     email: 'user@example.com',
     phone: null,
@@ -19,7 +19,7 @@ describe('UsersRepository', () => {
     updated_at: new Date('2026-01-01T00:00:00.000Z'),
   };
   const expectedUser = {
-    id: userRow.user_id,
+    id: userRow.id,
     fullName: userRow.full_name,
     email: userRow.email,
     phone: userRow.phone,
@@ -37,12 +37,12 @@ describe('UsersRepository', () => {
   it('finds users by UUID and maps schema fields to the response shape', async () => {
     query.mockResolvedValue({ rows: [userRow] });
 
-    await expect(repository.findById(userRow.user_id)).resolves.toEqual(
+    await expect(repository.findById(userRow.id)).resolves.toEqual(
       expectedUser,
     );
     expect(query).toHaveBeenCalledWith(
-      'SELECT user_id, full_name, email, phone, status, avatar_url, mfa_enabled, created_at, updated_at FROM users WHERE user_id = $1',
-      [userRow.user_id],
+      'SELECT id, full_name, email, phone, status, avatar_url, mfa_enabled, created_at, updated_at FROM users WHERE id = $1',
+      [userRow.id],
     );
   });
 
@@ -57,30 +57,30 @@ describe('UsersRepository', () => {
       }),
     ).resolves.toEqual(expectedUser);
     expect(query).toHaveBeenCalledWith(
-      'INSERT INTO users (full_name, email, password_hash, avatar_url)\n       VALUES ($1, $2, $3, $4)\n       RETURNING user_id, full_name, email, phone, status, avatar_url, mfa_enabled, created_at, updated_at',
+      'INSERT INTO users (full_name, email, password_hash, avatar_url)\n       VALUES ($1, $2, $3, $4)\n       RETURNING id, full_name, email, phone, status, avatar_url, mfa_enabled, created_at, updated_at',
       [userRow.full_name, userRow.email, 'stored-hash', null],
     );
   });
 
-  it('updates and deletes users by user_id and returns mapped records', async () => {
+  it('updates and deletes users by id and returns mapped records', async () => {
     query.mockResolvedValue({ rows: [userRow] });
 
     await expect(
-      repository.updateById(userRow.user_id, { full_name: 'Updated User' }),
+      repository.updateById(userRow.id, { full_name: 'Updated User' }),
     ).resolves.toEqual(expectedUser);
     expect(query).toHaveBeenNthCalledWith(
       1,
-      'UPDATE users SET "full_name" = $1, updated_at = CURRENT_TIMESTAMP WHERE user_id = $2 RETURNING user_id, full_name, email, phone, status, avatar_url, mfa_enabled, created_at, updated_at',
-      ['Updated User', userRow.user_id],
+      'UPDATE users SET "full_name" = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING id, full_name, email, phone, status, avatar_url, mfa_enabled, created_at, updated_at',
+      ['Updated User', userRow.id],
     );
 
-    await expect(repository.deleteById(userRow.user_id)).resolves.toEqual(
+    await expect(repository.deleteById(userRow.id)).resolves.toEqual(
       expectedUser,
     );
     expect(query).toHaveBeenNthCalledWith(
       2,
-      'DELETE FROM users WHERE user_id = $1 RETURNING user_id, full_name, email, phone, status, avatar_url, mfa_enabled, created_at, updated_at',
-      [userRow.user_id],
+      'DELETE FROM users WHERE id = $1 RETURNING id, full_name, email, phone, status, avatar_url, mfa_enabled, created_at, updated_at',
+      [userRow.id],
     );
   });
 });

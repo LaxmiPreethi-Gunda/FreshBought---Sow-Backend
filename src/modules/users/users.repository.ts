@@ -11,7 +11,7 @@ import type { UpdateProfile } from './users.schemas.js';
 type UserStatus = 'active' | 'inactive' | 'suspended';
 
 interface UserRow extends QueryResultRow {
-  user_id: string;
+  id: string;
   full_name: string;
   email: string;
   phone: string | null;
@@ -42,11 +42,11 @@ export interface CreateUserRecord {
 }
 
 const userColumns =
-  'user_id, full_name, email, phone, status, avatar_url, mfa_enabled, created_at, updated_at';
+  'id, full_name, email, phone, status, avatar_url, mfa_enabled, created_at, updated_at';
 
 function mapUser(row: UserRow): User {
   return {
-    id: row.user_id,
+    id: row.id,
     fullName: row.full_name,
     email: row.email,
     phone: row.phone,
@@ -64,7 +64,7 @@ export class UsersRepository {
 
   async findById(userId: string): Promise<User | undefined> {
     const result = await this.db.query<UserRow>(
-      `SELECT ${userColumns} FROM users WHERE user_id = $1`,
+      `SELECT ${userColumns} FROM users WHERE id = $1`,
       [userId],
     );
     const row = result.rows[0];
@@ -97,7 +97,7 @@ export class UsersRepository {
       .join(', ');
     const values = fields.map((field) => body[field]);
     const result = await this.db.query<UserRow>(
-      `UPDATE users SET ${assignments}, updated_at = CURRENT_TIMESTAMP WHERE user_id = $${fields.length + 1} RETURNING ${userColumns}`,
+      `UPDATE users SET ${assignments}, updated_at = CURRENT_TIMESTAMP WHERE id = $${fields.length + 1} RETURNING ${userColumns}`,
       [...values, userId],
     );
     const row = result.rows[0];
@@ -109,7 +109,7 @@ export class UsersRepository {
 
   async deleteById(userId: string): Promise<User> {
     const result = await this.db.query<UserRow>(
-      `DELETE FROM users WHERE user_id = $1 RETURNING ${userColumns}`,
+      `DELETE FROM users WHERE id = $1 RETURNING ${userColumns}`,
       [userId],
     );
     const row = result.rows[0];

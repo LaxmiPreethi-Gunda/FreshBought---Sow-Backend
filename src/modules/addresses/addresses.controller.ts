@@ -19,6 +19,8 @@ import {
 import { type Request } from 'express';
 import { AddressesService } from './addresses.service.js';
 
+type AuthenticatedRequest = Request & { user: { id: string } };
+
 @Controller('addresses')
 export class AddressesController {
   constructor(private readonly addressesService: AddressesService) {}
@@ -28,13 +30,13 @@ export class AddressesController {
     @Body({ schema: addAddressesSchema }) body: AddAddresses,
     @Req() req: Request,
   ) {
-    const userId = (req as any).user.user_id;
+    const userId = (req as AuthenticatedRequest).user.id;
     return this.addressesService.addAddresses(userId, body);
   }
 
   @Get()
   getAddresses(@Req() req: Request) {
-    const userId = (req as any).user.user_id;
+    const userId = (req as AuthenticatedRequest).user.id;
     return this.addressesService.getAddresses(userId);
   }
 
@@ -43,7 +45,7 @@ export class AddressesController {
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Req() req: Request,
   ) {
-    const userId = (req as any).user.user_id;
+    const userId = (req as AuthenticatedRequest).user.id;
     return this.addressesService.getAddressById(userId, addressId);
   }
 
@@ -53,7 +55,7 @@ export class AddressesController {
     @Body({ schema: updateAddressesSchema }) body: UpdateAddresses,
     @Req() req: Request,
   ) {
-    const userId = (req as any).user.user_id;
+    const userId = (req as AuthenticatedRequest).user.id;
     return this.addressesService.updateAddress(userId, addressId, body);
   }
 
@@ -62,7 +64,7 @@ export class AddressesController {
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Req() req: Request,
   ) {
-    const userId = (req as any).user.user_id;
+    const userId = (req as AuthenticatedRequest).user.id;
     return this.addressesService.deleteAddressById(userId, addressId);
   }
 
@@ -71,7 +73,7 @@ export class AddressesController {
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Req() req: Request,
   ) {
-    const userId = (req as any).user.user_id;
+    const userId = (req as AuthenticatedRequest).user.id;
     return this.addressesService.setDefaultAddress(userId, addressId);
   }
 }

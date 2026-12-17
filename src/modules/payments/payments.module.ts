@@ -10,12 +10,12 @@ import { StripeWebhookController } from './stripe-webhook/stripe-webhook.control
 
 @Module({
   imports: [DatabaseModule, ConfigModule],
-  controllers: [PaymentsController,StripeWebhookController],
+  controllers: [PaymentsController, StripeWebhookController],
   providers: [
-    PaymentsService, 
+    PaymentsService,
     PaymentRepository,
     StripeWebhookRepository,
-    StripeWebhookService
+    StripeWebhookService,
   ],
 })
 export class PaymentsModule {}

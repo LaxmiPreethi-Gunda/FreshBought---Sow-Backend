@@ -5,9 +5,8 @@ import { AddressesService } from './addresses.service.js';
 import { AddressesRepository } from './addresses.repository.js';
 
 @Module({
-    imports:[DatabaseModule],
-    controllers:[AddressesController],
-    providers:[AddressesService,AddressesRepository],
-
+  imports: [DatabaseModule],
+  controllers: [AddressesController],
+  providers: [AddressesService, AddressesRepository],
 })
 export class AddressesModule {}
