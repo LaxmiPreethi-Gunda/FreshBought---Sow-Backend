@@ -58,3 +58,9 @@ ADD COLUMN delivery_instructions TEXT;
 CREATE UNIQUE INDEX idx_one_default_address
 ON addresses(user_id)
 WHERE is_default = TRUE;
+
+ALTER TABLE addresses
+ADD COLUMN country VARCHAR(100) DEFAULT 'Canada';
+
+ALTER TABLE addresses
+Add COLUMN updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP;
