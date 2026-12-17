@@ -11,6 +11,8 @@ describe('UsersService', () => {
     findAll: vi.fn(),
     findById: vi.fn(),
     create: vi.fn(),
+    updateById: vi.fn(),
+    deleteById: vi.fn(),
   };
   const passwordHasher = {
     hash: vi.fn().mockResolvedValue('stored-hash'),
@@ -40,6 +42,7 @@ describe('UsersService', () => {
       email: 'user@example.com',
       phone: null,
       status: 'active',
+      avatarUrl: null,
       mfaEnabled: false,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -49,7 +52,7 @@ describe('UsersService', () => {
     await expect(
       service.create({
         email: user.email,
-        fullName: user.fullName,
+        full_name: user.fullName,
         password: 'a-secure-password',
       }),
     ).resolves.toEqual(user);
@@ -59,6 +62,7 @@ describe('UsersService', () => {
       email: user.email,
       fullName: user.fullName,
       passwordHash: 'stored-hash',
+      avatarUrl: undefined,
     });
   });
 
@@ -68,9 +72,23 @@ describe('UsersService', () => {
     await expect(
       service.create({
         email: 'user@example.com',
-        fullName: 'Sample User',
+        full_name: 'Sample User',
         password: 'a-secure-password',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('returns updated and deleted user records', async () => {
+    const user = {
+      id: '690ef8d8-9946-4f82-a89d-d40d19c3a231',
+      fullName: 'Sample User',
+    };
+    usersRepository.updateById.mockResolvedValue(user);
+    usersRepository.deleteById.mockResolvedValue(user);
+
+    await expect(
+      service.updateOne(user.id, { full_name: user.fullName }),
+    ).resolves.toEqual(user);
+    await expect(service.deleteOne(user.id)).resolves.toEqual(user);
   });
 });

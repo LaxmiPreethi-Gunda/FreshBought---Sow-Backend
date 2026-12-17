@@ -1,11 +1,9 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch } from '@nestjs/common';
 import { UsersService } from './users.service.js';
 import {
-  createUserSchema,
   updateprofileSchema,
   userIdSchema,
-  type CreateUser,
-  type UpdateProfile
+  type UpdateProfile,
 } from './users.schemas.js';
 
 @Controller('users')
@@ -19,16 +17,14 @@ export class UsersController {
 
   @Patch('/me/:id')
   updateOne(
-    @Param('id', {schema: userIdSchema}) userId: string,
-    @Body({schema: updateprofileSchema}) body: UpdateProfile
-  )
-  {
-    return this.usersService.updateOne(userId,body);
+    @Param('id', { schema: userIdSchema }) userId: string,
+    @Body({ schema: updateprofileSchema }) body: UpdateProfile,
+  ) {
+    return this.usersService.updateOne(userId, body);
   }
 
   @Delete('/me/:id')
-  deleteOne(@Param('id', {schema: userIdSchema}) userId: string) {
-    //find one and delete
+  deleteOne(@Param('id', { schema: userIdSchema }) userId: string) {
+    return this.usersService.deleteOne(userId);
   }
-
 }

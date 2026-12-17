@@ -4,12 +4,12 @@ describe('users schemas', () => {
   it('normalizes valid user creation input', () => {
     expect(
       createUserSchema.parse({
-        fullName: ' Sample User ',
+        full_name: ' Sample User ',
         email: ' USER@example.com ',
         password: 'a-secure-password',
       }),
     ).toEqual({
-      fullName: 'Sample User',
+      full_name: 'Sample User',
       email: 'user@example.com',
       password: 'a-secure-password',
     });
@@ -18,7 +18,7 @@ describe('users schemas', () => {
   it('rejects short passwords and non-UUID user IDs', () => {
     expect(
       createUserSchema.safeParse({
-        fullName: 'Sample User',
+        full_name: 'Sample User',
         email: 'user@example.com',
         password: 'short',
       }).success,
