@@ -614,3 +614,51 @@ CREATE TABLE verification (
 
 CREATE INDEX idx_verification_identifier
 ON verification(identifier);
+
+
+INSERT INTO roles (role_name, permissions)
+VALUES
+
+(
+    'customer',
+    '{
+        "profile": ["read", "update"],
+        "cart": ["read", "create", "update", "delete"],
+        "orders": ["read", "create"]
+    }'::jsonb
+),
+
+(
+    'staff',
+    '{
+        "profile": ["read"],
+        "products": ["read", "create", "update"],
+        "orders": ["read", "update"],
+        "inventory": ["read", "update"],
+        "deliveries": ["read"]
+    }'::jsonb
+),
+
+(
+    'admin',
+    '{
+        "profile": ["read", "update"],
+        "cart": ["read", "create", "update", "delete"],
+        "orders": ["read", "create", "update", "delete"],
+        "products": ["read", "create", "update", "delete"],
+        "inventory": ["read", "create", "update", "delete"],
+        "deliveries": ["read", "create", "update", "delete"],
+        "users": ["read", "create", "update", "delete"],
+        "roles": ["read", "create", "update", "delete"]
+    }'::jsonb
+),
+
+(
+    'driver',
+    '{
+        "profile": ["read"],
+        "deliveries": ["read", "update"]
+    }'::jsonb
+)
+
+ON CONFLICT (role_name) DO NOTHING;

@@ -133,3 +133,17 @@ SELECT
     processed_at
 FROM webhook_events
 ORDER BY received_at DESC;
+
+
+SELECT
+    role_id,
+    role_name,
+    permissions,
+    staff_mfa_required
+FROM roles
+ORDER BY role_name;
+
+SELECT r.role_id, r.role_name
+FROM user_roles ur
+JOIN roles r ON ur.role_id = r.role_id
+WHERE ur.user_id = '536aea9b-878e-454c-aea6-596aa0c19cd6';
