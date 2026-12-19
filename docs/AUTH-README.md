@@ -88,6 +88,14 @@ Session records contain the user ID, token, expiry, IP address, user agent,
 creation time, and update time. Better Auth cookies and session records are
 used to determine whether a request belongs to the current user.
 
+When testing with Postman, send the login request and then the session request
+to the same host (for example, use `localhost` for both). The login response
+sets a session cookie; Postman must save and send that cookie with
+`GET /api/auth/get-session`. If Postman does not send it automatically, use
+Postman's cookie manager for `localhost` or send the cookie name/value from the
+login response as a `Cookie` header. A session row in PostgreSQL alone does
+not authenticate a request without its corresponding cookie.
+
 The frontend and backend must allow shared credentials and a matching trusted
 origin.
 

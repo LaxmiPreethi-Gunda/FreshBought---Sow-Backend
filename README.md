@@ -112,7 +112,13 @@ credentials; provide them as environment variables in production.
 
 See [Authentication documentation](docs/AUTH-README.md) for the Better Auth
 configuration, routes, session flow, OAuth setup, database mappings,
-verification plans, and planned role-based access control.
+and verification plans.
+
+## Role-based access control
+
+See [RBAC documentation](docs/RBAC-README.md) for role setup, database
+permissions, route guards, and assignment examples. The seed script is
+[rbac.sql](src/database/sql_quries/rbac.sql).
 
 ## Useful commands
 
