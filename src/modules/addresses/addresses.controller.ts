@@ -40,7 +40,7 @@ export class AddressesController {
     return this.addressesService.getAddresses(userId);
   }
 
-  @Get(':id')
+  @Get('/:id')
   getAddressById(
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Req() req: Request,
@@ -49,7 +49,7 @@ export class AddressesController {
     return this.addressesService.getAddressById(userId, addressId);
   }
 
-  @Patch(':id')
+  @Patch('/:id')
   updateAddress(
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Body({ schema: updateAddressesSchema }) body: UpdateAddresses,
@@ -59,7 +59,7 @@ export class AddressesController {
     return this.addressesService.updateAddress(userId, addressId, body);
   }
 
-  @Delete(':id')
+  @Delete('/:id')
   deleteAddressById(
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Req() req: Request,
@@ -68,7 +68,7 @@ export class AddressesController {
     return this.addressesService.deleteAddressById(userId, addressId);
   }
 
-  @Patch(':id/default')
+  @Patch('/:id/default')
   setDefaultAddress(
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Req() req: Request,

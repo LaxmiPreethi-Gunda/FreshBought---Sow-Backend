@@ -10,6 +10,9 @@ import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { RawBodyMiddleware } from './middleware/raw-boyd-req.js';
 import { DatabaseService } from './database/database.service.js';
 import { DatabaseModule } from './database/database.module.js';
+import { RbacModule } from './modules/rbac/rbac.module.js';
+import { RbacShowProductModule } from './modules/rbac-show-product/rbac-show-product.module.js';
+import { PublicModule } from './modules/public/public.module.js';
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
@@ -24,6 +27,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PaymentsModule,
     AddressesModule,
     OAuthModule,
+    RbacModule,
+    RbacShowProductModule,
     AuthModule.forRootAsync({
       imports: [DatabaseModule],
       inject: [DatabaseService],
@@ -36,6 +41,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
           },
         }),
       }),
+    PublicModule,
   ],
 })
 export class AppModule implements NestModule {

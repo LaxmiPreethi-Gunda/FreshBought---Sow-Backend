@@ -1,8 +1,7 @@
-import { Body, Controller, Delete, Get, Param, Patch, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Patch } from '@nestjs/common';
 import { UsersService } from './users.service.js';
 import {
   updateprofileSchema,
-  userIdSchema,
   type UpdateProfile,
 } from './users.schemas.js';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
@@ -18,7 +17,7 @@ export class UsersController {
     }
   }
 
-  @Patch('/me/:id')
+  @Patch('/me')
   updateOne(
     @Session() session: UserSession,
     @Body({ schema: updateprofileSchema }) body: UpdateProfile,
@@ -26,7 +25,7 @@ export class UsersController {
     return this.usersService.updateOne(session.user.id, body);
   }
 
-  @Delete('/me/:id')
+  @Delete('/me')
   deleteOne(@Session() session: UserSession) {
     return this.usersService.deleteOne(session.user.id);
   }
