@@ -13,50 +13,48 @@ export class StripeWebhookRepository {
     orderId: string,
     paymentIntentId: string,
   ) {
-    this.db.withTransaction(async (client) => {
-      //  Store event for idempotency
+    return this.db.withTransaction(async (client) => {
       const eventResult = await client.query(
         `
-        INSERT INTO webhook_events (
-          payment_provider,
-          provider_event_id,
-          event_type,
-          related_payment_id,
-          payload,
-          processing_status
-        )
-        VALUES ($1, $2, $3, $4, $5::jsonb, 'processing')
-        ON CONFLICT (payment_provider, provider_event_id)
-        DO NOTHING
-        RETURNING webhook_event_id
-        `,
+      INSERT INTO webhook_events (
+        payment_provider,
+        provider_event_id,
+        event_type,
+        related_payment_id,
+        payload,
+        processing_status
+      )
+      VALUES ($1, $2, $3, $4, $5::jsonb, 'processing')
+      ON CONFLICT (payment_provider, provider_event_id)
+      DO NOTHING
+      RETURNING webhook_event_id
+      `,
         ['stripe', event.id, event.type, paymentId, JSON.stringify(event)],
       );
 
-      // If the event already exists, do not process it again
       if (eventResult.rowCount === 0) {
-        await client.query('COMMIT');
         return { received: true, duplicate: true };
       }
 
-      // Lock payment and order rows
       const result = await client.query(
         `
-        SELECT
-          p.payment_id,
-          p.order_id,
-          p.payment_status,
-          p.currency,
-          o.total_amount,
-          o.currency AS order_currency,
-          o.order_status
-        FROM payments p
-        JOIN orders o ON o.order_id = p.order_id
-        WHERE p.payment_id = $1
-          AND p.order_id = $2
-          AND p.payment_provider = 'stripe'
-        FOR UPDATE OF p, o
-        `,
+      SELECT
+        p.payment_id,
+        p.order_id,
+        p.payment_status,
+        p.provider_payment_id,
+        p.stripe_checkout_session_id,
+        p.currency,
+        o.total_amount,
+        o.currency AS order_currency,
+        o.order_status
+      FROM payments p
+      JOIN orders o ON o.order_id = p.order_id
+      WHERE p.payment_id = $1
+        AND p.order_id = $2
+        AND p.payment_provider = 'stripe'
+      FOR UPDATE OF p, o
+      `,
         [paymentId, orderId],
       );
 
@@ -66,7 +64,12 @@ export class StripeWebhookRepository {
 
       const payment = result.rows[0];
 
-      // Validate amount and currency
+      if (payment.stripe_checkout_session_id !== session.id) {
+        throw new BadRequestException(
+          'Checkout Session does not match payment',
+        );
+      }
+
       const expectedAmount = Math.round(Number(payment.total_amount) * 100);
 
       if (
@@ -78,58 +81,71 @@ export class StripeWebhookRepository {
         throw new BadRequestException('Payment amount or currency mismatch');
       }
 
-      //  Mark payment captured
+      if (
+        !['pending', 'authorized', 'captured'].includes(payment.payment_status)
+      ) {
+        throw new BadRequestException(
+          `Cannot capture payment with status: ${payment.payment_status}`,
+        );
+      }
+
+      if (
+        payment.payment_status === 'captured' &&
+        payment.provider_payment_id !== paymentIntentId
+      ) {
+        throw new BadRequestException(
+          'Payment is already associated with another PaymentIntent',
+        );
+      }
+
       if (payment.payment_status !== 'captured') {
         await client.query(
           `
-          UPDATE payments
-          SET
-            provider_payment_id = $1,
-            payment_status = 'captured',
-            captured_amount = $2,
-            updated_at = CURRENT_TIMESTAMP
-          WHERE payment_id = $3
-          `,
+        UPDATE payments
+        SET
+          provider_payment_id = $1,
+          payment_status = 'captured',
+          captured_amount = $2,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE payment_id = $3
+        `,
           [paymentIntentId, Number(payment.total_amount), paymentId],
         );
       }
 
-      // Confirm order
       if (payment.order_status === 'pending') {
         await client.query(
           `
-          UPDATE orders
-          SET
-            order_status = 'confirmed',
-            updated_at = CURRENT_TIMESTAMP
-          WHERE order_id = $1
-            AND order_status = 'pending'
-          `,
+        UPDATE orders
+        SET
+          order_status = 'confirmed',
+          updated_at = CURRENT_TIMESTAMP
+        WHERE order_id = $1
+          AND order_status = 'pending'
+        `,
           [orderId],
         );
       }
 
-      //Confirm reservations for this order
       await client.query(
         `
-        UPDATE reservations
-        SET status = 'confirmed'
-        WHERE order_id = $1
-          AND status = 'active'
-        `,
+      UPDATE reservations
+      SET status = 'confirmed'
+      WHERE order_id = $1
+        AND status = 'active'
+      `,
         [orderId],
       );
 
-      // Mark webhook event as processed
       await client.query(
         `
-        UPDATE webhook_events
-        SET
-          processing_status = 'processed',
-          processed_at = CURRENT_TIMESTAMP
-        WHERE payment_provider = 'stripe'
-          AND provider_event_id = $1
-        `,
+      UPDATE webhook_events
+      SET
+        processing_status = 'processed',
+        processed_at = CURRENT_TIMESTAMP
+      WHERE payment_provider = 'stripe'
+        AND provider_event_id = $1
+      `,
         [event.id],
       );
 

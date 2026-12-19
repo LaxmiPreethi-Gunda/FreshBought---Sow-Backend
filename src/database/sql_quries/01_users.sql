@@ -136,3 +136,62 @@ CREATE TABLE verification (
 
 CREATE INDEX idx_verification_identifier
 ON verification(identifier);
+
+
+CREATE TABLE employee_invitations (
+    invitation_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email VARCHAR(255) NOT NULL,
+    role_id UUID NOT NULL REFERENCES roles(role_id),
+    token_hash TEXT NOT NULL UNIQUE,
+    invited_by UUID NOT NULL REFERENCES users(id),
+    expires_at TIMESTAMP NOT NULL,
+    accepted_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+INSERT INTO roles (role_name, permissions)
+VALUES
+
+(
+    'customer',
+    '{
+        "profile": ["read", "update"],
+        "cart": ["read", "create", "update", "delete"],
+        "orders": ["read", "create"]
+    }'::jsonb
+),
+
+(
+    'staff',
+    '{
+        "profile": ["read"],
+        "products": ["read", "create", "update"],
+        "orders": ["read", "update"],
+        "inventory": ["read", "update"],
+        "deliveries": ["read"]
+    }'::jsonb
+),
+
+(
+    'admin',
+    '{
+        "profile": ["read", "update"],
+        "cart": ["read", "create", "update", "delete"],
+        "orders": ["read", "create", "update", "delete"],
+        "products": ["read", "create", "update", "delete"],
+        "inventory": ["read", "create", "update", "delete"],
+        "deliveries": ["read", "create", "update", "delete"],
+        "users": ["read", "create", "update", "delete"],
+        "roles": ["read", "create", "update", "delete"]
+    }'::jsonb
+),
+
+(
+    'driver',
+    '{
+        "profile": ["read"],
+        "deliveries": ["read", "update"]
+    }'::jsonb
+)
+
+ON CONFLICT (role_name) DO NOTHING;

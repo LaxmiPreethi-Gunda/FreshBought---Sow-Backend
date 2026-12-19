@@ -19,7 +19,6 @@ export class StripeWebhookService {
   async handleEvent(signature: string, rawBody: Buffer) {
     let event: Stripe.Event;
 
-    //  Verify came from Stripe
     try {
       event = this.stripe.webhooks.constructEvent(
         rawBody,
@@ -30,15 +29,14 @@ export class StripeWebhookService {
       throw new BadRequestException('Invalid Stripe signature');
     }
 
-    // successful checkout completion for now
     if (event.type !== 'checkout.session.completed') {
-      return { received: true };
+      return { received: true, ignored: true };
     }
 
     const session = event.data.object as Stripe.Checkout.Session;
 
     if (session.payment_status !== 'paid') {
-      return { received: true };
+      return { received: true, awaitingPayment: true };
     }
 
     const paymentId = session.metadata?.paymentId;
@@ -57,13 +55,12 @@ export class StripeWebhookService {
       throw new BadRequestException('Missing payment details');
     }
 
-    const result = await this.stripeWebhookRepository.webhookTransaction(
+    return this.stripeWebhookRepository.webhookTransaction(
       event,
       session,
       paymentId,
       orderId,
       paymentIntentId,
     );
-    return result;
   }
 }

@@ -1,5 +1,4 @@
-
-Example Only Don't Implement this module
+# Example Only Don't Implement this module
 
 Only to show how to use Rbac( Role base acess control) guard
 to protect routes from other users to acess and only users who have permisssions can acess a particular route

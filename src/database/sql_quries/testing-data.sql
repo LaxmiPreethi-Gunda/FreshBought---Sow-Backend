@@ -22,7 +22,7 @@ INSERT INTO user_contacts (
 VALUES (
     'b206c2c7-5a99-4ec0-859d-d4537ecfdc8e',
     'email',
-    'user2@gmail.com'
+    'user1@gmail.com'
 )
 ON CONFLICT (user_id, contact_type, contact_value) DO NOTHING;
 
@@ -146,4 +146,32 @@ ORDER BY role_name;
 SELECT r.role_id, r.role_name
 FROM user_roles ur
 JOIN roles r ON ur.role_id = r.role_id
-WHERE ur.user_id = '536aea9b-878e-454c-aea6-596aa0c19cd6';
+WHERE ur.user_id = '49a9ada8-7cb2-4b97-8f16-b359af034e27';
+
+SELECT role_id, role_name
+FROM roles;
+
+INSERT INTO user_roles (user_id,role_id)
+VALUES('49a9ada8-7cb2-4b97-8f16-b359af034e27','9ed146fd-5d48-4b47-a2ca-cc2e1df283ab');
+
+SELECT u.email, r.role_name
+FROM users u
+JOIN user_roles ur ON ur.user_id = u.id
+JOIN roles r ON r.role_id = ur.role_id
+ORDER BY u.created_at DESC;
+
+SELECT u.id
+    FROM users u
+    WHERE u.email = 'user1@gmail.com';
+
+
+    INSERT INTO user_roles (user_id, role_id)
+    SELECT '49a9ada8-7cb2-4b97-8f16-b359af034e27', role_id
+    FROM roles
+    WHERE role_name = 'admin'
+    ON CONFLICT (user_id, role_id) DO NOTHING
+    RETURNING user_id, role_id
+
+     DELETE FROM user_roles
+     WHERE user_id = '49a9ada8-7cb2-4b97-8f16-b359af034e27'
+     AND role_id = (SELECT role_id FROM roles WHERE role_name = 'admin');

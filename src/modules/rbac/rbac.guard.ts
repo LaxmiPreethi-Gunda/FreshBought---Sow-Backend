@@ -18,17 +18,13 @@ export class RbacGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const requiredPermissions =
-      this.reflector.getAllAndOverride<string[]>(
-        PERMISSIONS_KEY,
-        [context.getHandler(), context.getClass()],
-      );
+    const requiredPermissions = this.reflector.getAllAndOverride<string[]>(
+      PERMISSIONS_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
     // No permission requirement on this route.
-    return this.checkPermissions(
-      context,
-      requiredPermissions ?? [],
-    );
+    return this.checkPermissions(context, requiredPermissions ?? []);
   }
 
   private async checkPermissions(
@@ -50,17 +46,12 @@ export class RbacGuard implements CanActivate {
       throw new UnauthorizedException();
     }
 
-    const roles = await this.rbacService.getUserPermissions(
-      user.id,
-    );
+    const roles = await this.rbacService.getUserPermissions(user.id);
 
     const grantedPermissions = new Set<string>();
 
     for (const role of roles) {
-      const permissions = role.permissions as Record<
-        string,
-        string[]
-      >;
+      const permissions = role.permissions as Record<string, string[]>;
 
       for (const [resource, actions] of Object.entries(permissions ?? {})) {
         for (const action of actions) {
@@ -69,8 +60,8 @@ export class RbacGuard implements CanActivate {
       }
     }
 
-    const hasPermission = requiredPermissions.every(
-      (permission) => grantedPermissions.has(permission),
+    const hasPermission = requiredPermissions.every((permission) =>
+      grantedPermissions.has(permission),
     );
 
     if (!hasPermission) {

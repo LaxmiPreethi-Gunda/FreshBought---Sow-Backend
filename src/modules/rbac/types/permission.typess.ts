@@ -18,15 +18,8 @@ export const RESOURCES = [
 export type Resource = (typeof RESOURCES)[number];
 
 export type Action =
-  | 'read'
-  | 'create'
-  | 'update'
-  | 'delete'
-  | 'cancel'
-  | 'assign';
+  'read' | 'create' | 'update' | 'delete' | 'cancel' | 'assign';
 
 export type Permission = `${Resource}:${Action}`;
 
-export type RolePermissions = Partial<
-  Record<Resource, Action[]>
->;
+export type RolePermissions = Partial<Record<Resource, Action[]>>;

@@ -4,8 +4,8 @@ import { UsersModule } from './modules/users/users.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { AddressesModule } from './modules/addresses/addresses.module.js';
-import { OAuthModule} from "./modules/auth/auth.module.js"
-import {createAuth} from "./lib/auth.js"
+import { OAuthModule } from './modules/auth/auth.module.js';
+import { createAuth } from './lib/auth.js';
 import { AuthModule } from '@thallesp/nestjs-better-auth';
 import { RawBodyMiddleware } from './middleware/raw-boyd-req.js';
 import { DatabaseService } from './database/database.service.js';
@@ -32,22 +32,20 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule.forRootAsync({
       imports: [DatabaseModule],
       inject: [DatabaseService],
-        useFactory: (databaseService: DatabaseService) => ({
-          auth: createAuth(databaseService.pool),
-          bodyParser: {
-            json: { limit: '2mb' },
-            urlencoded: { limit: '2mb', extended: true },
-            rawBody: true,
-          },
-        }),
+      useFactory: (databaseService: DatabaseService) => ({
+        auth: createAuth(databaseService.pool, databaseService.query),
+        bodyParser: {
+          json: { limit: '2mb' },
+          urlencoded: { limit: '2mb', extended: true },
+          rawBody: true,
+        },
       }),
+    }),
     PublicModule,
   ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer
-      .apply(RawBodyMiddleware)
-      .forRoutes('webhooks/*');
+    consumer.apply(RawBodyMiddleware).forRoutes('webhooks/*');
   }
 }

@@ -6,8 +6,8 @@ import { RbacGuard } from './rbac.guard.js';
 import { RequirePermissions } from './require-permissions.decorator.js';
 
 @Module({
-  imports:[DatabaseModule],
-  providers: [RbacService,RbacRepository,RbacGuard],
-  exports:[RbacService,RbacGuard]
+  imports: [DatabaseModule],
+  providers: [RbacService, RbacRepository, RbacGuard],
+  exports: [RbacService, RbacGuard],
 })
 export class RbacModule {}

@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import {
   addAddressesSchema,
@@ -18,14 +19,18 @@ import {
 } from './addresses.schema.js';
 import { type Request } from 'express';
 import { AddressesService } from './addresses.service.js';
+import { RbacGuard } from '../rbac/rbac.guard.js';
+import { RequirePermissions } from '../rbac/require-permissions.decorator.js';
 
 type AuthenticatedRequest = Request & { user: { id: string } };
 
+@UseGuards(RbacGuard)
 @Controller('addresses')
 export class AddressesController {
   constructor(private readonly addressesService: AddressesService) {}
 
   @Post()
+  @RequirePermissions('addresses:create')
   addAddresses(
     @Body({ schema: addAddressesSchema }) body: AddAddresses,
     @Req() req: Request,
@@ -35,12 +40,14 @@ export class AddressesController {
   }
 
   @Get()
+  @RequirePermissions('addresses:read')
   getAddresses(@Req() req: Request) {
     const userId = (req as AuthenticatedRequest).user.id;
     return this.addressesService.getAddresses(userId);
   }
 
   @Get('/:id')
+  @RequirePermissions('addresses:read')
   getAddressById(
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Req() req: Request,
@@ -50,6 +57,7 @@ export class AddressesController {
   }
 
   @Patch('/:id')
+  @RequirePermissions('addresses:update')
   updateAddress(
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Body({ schema: updateAddressesSchema }) body: UpdateAddresses,
@@ -60,6 +68,7 @@ export class AddressesController {
   }
 
   @Delete('/:id')
+  @RequirePermissions('addresses:delete')
   deleteAddressById(
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Req() req: Request,
@@ -69,6 +78,7 @@ export class AddressesController {
   }
 
   @Patch('/:id/default')
+  @RequirePermissions('addresses:update')
   setDefaultAddress(
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Req() req: Request,

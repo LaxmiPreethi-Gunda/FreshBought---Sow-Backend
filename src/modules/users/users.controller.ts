@@ -1,9 +1,6 @@
 import { Body, Controller, Delete, Get, Patch } from '@nestjs/common';
 import { UsersService } from './users.service.js';
-import {
-  updateprofileSchema,
-  type UpdateProfile,
-} from './users.schemas.js';
+import { updateprofileSchema, type UpdateProfile } from './users.schemas.js';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 
 @Controller('users')
@@ -13,8 +10,8 @@ export class UsersController {
   @Get('/me')
   getMe(@Session() session: UserSession) {
     return {
-      user: session.user
-    }
+      user: session.user,
+    };
   }
 
   @Patch('/me')

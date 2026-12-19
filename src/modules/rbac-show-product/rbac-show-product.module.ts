@@ -6,10 +6,17 @@ import { RbacGuard } from '../rbac/rbac.guard.js';
 import { RbacService } from '../rbac/rbac.service.js';
 import { RbacRepository } from '../rbac/rbac.repository.js';
 import { DatabaseModule } from '../../database/database.module.js';
+import { RbacShowProductRepository } from './rbac-show-product.repository.js';
 
 @Module({
-  imports:[DatabaseModule],
+  imports: [DatabaseModule],
   controllers: [RbacShowProductController],
-  providers: [RbacShowProductService,RbacGuard,RbacService,RbacRepository]
+  providers: [
+    RbacShowProductService,
+    RbacGuard,
+    RbacService,
+    RbacRepository,
+    RbacShowProductRepository,
+  ],
 })
 export class RbacShowProductModule {}
