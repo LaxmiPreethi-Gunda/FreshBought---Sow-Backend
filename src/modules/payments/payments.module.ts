@@ -7,6 +7,9 @@ import { PaymentRepository } from './payment.repository.js';
 import { StripeWebhookRepository } from './stripe-webhook/stripe-webhook.repository.js';
 import { StripeWebhookService } from './stripe-webhook/stripe-webhook.service.js';
 import { StripeWebhookController } from './stripe-webhook/stripe-webhook.controller.js';
+import { RbacGuard } from '../rbac/rbac.guard.js';
+import { RbacRepository } from '../rbac/rbac.repository.js';
+import { RbacService } from '../rbac/rbac.service.js';
 
 @Module({
   imports: [DatabaseModule, ConfigModule],
@@ -16,6 +19,9 @@ import { StripeWebhookController } from './stripe-webhook/stripe-webhook.control
     PaymentRepository,
     StripeWebhookRepository,
     StripeWebhookService,
+    RbacGuard,
+    RbacRepository,
+    RbacService
   ],
 })
 export class PaymentsModule {}

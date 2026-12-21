@@ -82,7 +82,9 @@ The payment process follows this sequence:
 7. Customer completes payment.
 8. Stripe sends a webhook event to the backend.
 9. Backend verifies the webhook signature.
-10. Backend updates payment and order status in PostgreSQL.
+10. Backend updates payment and order status in PostgreSQL. Expired Checkout Sessions and asynchronous payment results update the corresponding payment attempt.
+
+Repeated checkout requests reuse the order's pending payment attempt and its Stripe idempotency key. A new attempt is created after the previous attempt becomes failed or cancelled, so an expired session can be retried without duplicate attempts from ordinary API retries.
 
 ## 7. API Endpoints
 
@@ -140,7 +142,7 @@ stripe login
 Then start webhook forwarding:
 
 ```bash
-stripe listen --events checkout.session.completed --forward-to localhost:3000/webhooks/stripe
+stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_failed,checkout.session.async_payment_succeeded,payment_intent.payment_failed --forward-to localhost:3000/webhooks/stripe
 ```
 
 The terminal will display something similar to:
@@ -160,6 +162,7 @@ STRIPE_WEBHOOK_SECRET=whsec_xxxxxxxxxxxxxxxxx
 Restart your NestJS server after updating the environment variable.
 
 **Important:**
+
 - Keep Stripe CLI running while testing.
 - Every developer should run their own Stripe CLI listener.
 - If the CLI generates a new webhook secret, update the local `.env`.
@@ -168,12 +171,12 @@ Restart your NestJS server after updating the environment variable.
 
 Use the following Stripe test card to simulate a successful payment.
 
-| Field | Value |
-|---|---|
+| Field       | Value                 |
+| ----------- | --------------------- |
 | Card Number | `4242 4242 4242 4242` |
-| Expiry Date | Any future date |
-| CVC | Any 3 digits |
-| ZIP Code | Any valid test ZIP |
+| Expiry Date | Any future date       |
+| CVC         | Any 3 digits          |
+| ZIP Code    | Any valid test ZIP    |
 
 This card works only in Stripe Test Mode.
 
@@ -225,20 +228,36 @@ event_type = checkout.session.completed
 processing_status = processed
 ```
 
+`checkout.session.expired` marks a pending payment attempt as `cancelled`;
+`checkout.session.async_payment_failed` marks it as `failed`. Both leave the
+order pending so the customer can start another checkout attempt.
+`checkout.session.async_payment_succeeded` follows the same capture and
+order-confirmation flow as `checkout.session.completed`. A verified paid
+session can move a previously failed or cancelled attempt to `captured`. If
+the order cannot be fulfilled because it is no longer pending, its reservations
+are unavailable, or the amount/currency does not match, the payment is recorded
+as captured and an open `payment_reconciliation_cases` record is created for
+manual review; the order and reservations are not confirmed.
+
+`payment_intent.payment_failed` records the failure reason but does not by
+itself mark the attempt terminal, since the Checkout Session may still permit
+another payment attempt. `charge.refunded` is not currently handled; refund
+webhook processing remains pending.
+
 ## 11. Database Tables Used
 
 Schemas used for intigration
 
-| Table | Purpose |
-|---|---|
-| `orders` | Stores customer orders and payable amounts |
-| `payments` | Stores payment information and Stripe PaymentIntent ID |
-| `webhook_events` | Tracks Stripe webhook events and prevents duplicate processing |
-| `reservations` | Tracks reserved inventory associated with orders |
+| Table                          | Purpose                                                                   |
+| ------------------------------ | ------------------------------------------------------------------------- |
+| `orders`                       | Stores customer orders and payable amounts                                |
+| `payments`                     | Stores payment information and Stripe PaymentIntent ID                    |
+| `webhook_events`               | Tracks Stripe webhook events and prevents duplicate processing            |
+| `payment_reconciliation_cases` | Queues captured payments that require manual fulfillment or refund review |
+| `reservations`                 | Tracks reserved inventory associated with orders                          |
 
 No separate Stripe payment database is required.
 
 ---
 
-**Note:** This README documents the current Checkout Session integration and successful payment flow.
-Pending --> Failed payments, expired sessions, refunds, and additional webhook event handling need to be implemented and tested separately.
+**Note:** Refund handling is not implemented by this Checkout Session flow.

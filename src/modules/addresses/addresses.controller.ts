@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Req,
+  Session,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -21,6 +22,7 @@ import { type Request } from 'express';
 import { AddressesService } from './addresses.service.js';
 import { RbacGuard } from '../rbac/rbac.guard.js';
 import { RequirePermissions } from '../rbac/require-permissions.decorator.js';
+import { type  UserSession } from '@thallesp/nestjs-better-auth';
 
 type AuthenticatedRequest = Request & { user: { id: string } };
 
@@ -34,15 +36,19 @@ export class AddressesController {
   addAddresses(
     @Body({ schema: addAddressesSchema }) body: AddAddresses,
     @Req() req: Request,
+    @Session() session: UserSession
   ) {
-    const userId = (req as AuthenticatedRequest).user.id;
+    const userId = session.user.id;
     return this.addressesService.addAddresses(userId, body);
   }
 
   @Get()
   @RequirePermissions('addresses:read')
-  getAddresses(@Req() req: Request) {
-    const userId = (req as AuthenticatedRequest).user.id;
+  getAddresses(
+    @Req() req: Request,
+    @Session() session: UserSession
+) {
+    const userId = session.user.id;
     return this.addressesService.getAddresses(userId);
   }
 
@@ -51,8 +57,9 @@ export class AddressesController {
   getAddressById(
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Req() req: Request,
+    @Session() session: UserSession
   ) {
-    const userId = (req as AuthenticatedRequest).user.id;
+    const userId = session.user.id;
     return this.addressesService.getAddressById(userId, addressId);
   }
 
@@ -62,8 +69,9 @@ export class AddressesController {
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Body({ schema: updateAddressesSchema }) body: UpdateAddresses,
     @Req() req: Request,
+    @Session() session: UserSession
   ) {
-    const userId = (req as AuthenticatedRequest).user.id;
+    const userId = session.user.id;
     return this.addressesService.updateAddress(userId, addressId, body);
   }
 
@@ -72,8 +80,9 @@ export class AddressesController {
   deleteAddressById(
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Req() req: Request,
+    @Session() session: UserSession
   ) {
-    const userId = (req as AuthenticatedRequest).user.id;
+    const userId = session.user.id;
     return this.addressesService.deleteAddressById(userId, addressId);
   }
 
@@ -82,8 +91,9 @@ export class AddressesController {
   setDefaultAddress(
     @Param('id', { schema: addressIdSchema }) addressId: AddressId,
     @Req() req: Request,
+    @Session() session: UserSession
   ) {
-    const userId = (req as AuthenticatedRequest).user.id;
+    const userId = session.user.id;
     return this.addressesService.setDefaultAddress(userId, addressId);
   }
 }

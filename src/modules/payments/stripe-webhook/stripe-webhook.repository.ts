@@ -1,12 +1,41 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { type PoolClient, type QueryResultRow } from 'pg';
 import { DatabaseService } from '../../../database/database.service.js';
 import { Stripe } from 'stripe';
+
+interface OrderRow extends QueryResultRow {
+  order_id: string;
+  order_status: string;
+  total_amount: string;
+  currency: string | null;
+}
+
+interface PaymentRow extends QueryResultRow {
+  payment_id: string;
+  payment_status: string;
+  provider_payment_id: string | null;
+  stripe_checkout_session_id: string | null;
+  currency: string | null;
+}
+
+interface ReservationRow extends QueryResultRow {
+  status: string;
+  is_valid: boolean;
+}
+
+interface WebhookEventRow extends QueryResultRow {
+  webhook_event_id: string;
+}
+
+interface ReconciliationCaseRow extends QueryResultRow {
+  reconciliation_case_id: string;
+}
 
 @Injectable()
 export class StripeWebhookRepository {
   constructor(private readonly db: DatabaseService) {}
 
-  async webhookTransaction(
+  async handlePaidCheckoutSession(
     event: Stripe.Event,
     session: Stripe.Checkout.Session,
     paymentId: string,
@@ -14,8 +43,432 @@ export class StripeWebhookRepository {
     paymentIntentId: string,
   ) {
     return this.db.withTransaction(async (client) => {
-      const eventResult = await client.query(
+      const webhookEventId = await this.insertWebhookEvent(
+        client,
+        event,
+        paymentId,
+      );
+
+      if (!webhookEventId) {
+        return { received: true, duplicate: true };
+      }
+
+      const { order, payment } = await this.lockOrderAndPayment(
+        client,
+        paymentId,
+        orderId,
+      );
+
+      this.assertSessionMatchesPayment(payment, session);
+
+      const isAlreadyPaid =
+        ['captured', 'partially_refunded', 'refunded'].includes(
+          payment.payment_status,
+        ) && payment.provider_payment_id === paymentIntentId;
+
+      if (
+        ['captured', 'partially_refunded', 'refunded'].includes(
+          payment.payment_status,
+        ) &&
+        !isAlreadyPaid
+      ) {
+        throw new BadRequestException(
+          'Payment is already associated with another PaymentIntent',
+        );
+      }
+
+      if (
+        !isAlreadyPaid &&
+        !['pending', 'authorized', 'failed', 'cancelled'].includes(
+          payment.payment_status,
+        )
+      ) {
+        throw new BadRequestException(
+          `Cannot capture payment with status: ${payment.payment_status}`,
+        );
+      }
+
+      if (session.amount_total === null) {
+        throw new BadRequestException('Missing payment amount');
+      }
+
+      const reservationResult = await client.query<ReservationRow>(
         `
+        SELECT
+          status,
+          (
+            status = 'active'
+            AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+          ) AS is_valid
+        FROM reservations
+        WHERE order_id = $1
+        FOR UPDATE
+        `,
+        [orderId],
+      );
+
+      const expectedAmount = Math.round(Number(order.total_amount) * 100);
+      const amountMatches = session.amount_total === expectedAmount;
+      const actualCurrency = session.currency?.toUpperCase();
+      const expectedCurrency = order.currency?.toUpperCase() ?? null;
+      const currencyMatches =
+        expectedCurrency !== null &&
+        payment.currency?.toUpperCase() === expectedCurrency &&
+        actualCurrency === expectedCurrency;
+      const reservationsAreValid =
+        reservationResult.rows.length > 0 &&
+        reservationResult.rows.every((reservation) => reservation.is_valid);
+      const paymentStateAllowsFulfillment = ![
+        'partially_refunded',
+        'refunded',
+      ].includes(payment.payment_status);
+
+      if (
+        isAlreadyPaid &&
+        ['captured', 'partially_refunded'].includes(payment.payment_status) &&
+        order.order_status === 'confirmed' &&
+        amountMatches &&
+        currencyMatches
+      ) {
+        await this.markWebhookEventProcessed(client, event.id);
+        return { received: true, processed: true, alreadyApplied: true };
+      }
+
+      if (!isAlreadyPaid) {
+        await client.query(
+          `
+          UPDATE payments
+          SET
+            provider_payment_id = $1,
+            payment_status = 'captured',
+            captured_amount = $2,
+            currency = COALESCE($3, currency),
+            failure_reason = NULL,
+            updated_at = CURRENT_TIMESTAMP
+          WHERE payment_id = $4
+          `,
+          [
+            paymentIntentId,
+            session.amount_total / 100,
+            actualCurrency ?? null,
+            paymentId,
+          ],
+        );
+      }
+
+      const canConfirmOrder =
+        order.order_status === 'pending' &&
+        reservationsAreValid &&
+        amountMatches &&
+        currencyMatches &&
+        paymentStateAllowsFulfillment;
+
+      if (canConfirmOrder) {
+        await client.query(
+          `
+          UPDATE orders
+          SET
+            order_status = 'confirmed',
+            updated_at = CURRENT_TIMESTAMP
+          WHERE order_id = $1
+            AND order_status = 'pending'
+          `,
+          [orderId],
+        );
+
+        await client.query(
+          `
+          UPDATE reservations
+          SET status = 'confirmed'
+          WHERE order_id = $1
+            AND status = 'active'
+            AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
+          `,
+          [orderId],
+        );
+
+        await this.markWebhookEventProcessed(client, event.id);
+        return { received: true, processed: true };
+      }
+
+      const reasonCode = !amountMatches
+        ? 'amount_mismatch'
+        : !currencyMatches
+          ? 'currency_mismatch'
+          : !paymentStateAllowsFulfillment
+            ? 'payment_state_not_fulfillable'
+            : order.order_status !== 'pending'
+              ? 'order_not_payable'
+              : 'reservations_unavailable';
+
+      const caseResult = await client.query<ReconciliationCaseRow>(
+        `
+        INSERT INTO payment_reconciliation_cases (
+          payment_id,
+          order_id,
+          webhook_event_id,
+          reason_code,
+          details
+        )
+        VALUES ($1, $2, $3, $4, $5::jsonb)
+        ON CONFLICT
+        DO NOTHING
+        RETURNING reconciliation_case_id
+        `,
+        [
+          paymentId,
+          orderId,
+          webhookEventId,
+          reasonCode,
+          JSON.stringify({
+            orderStatus: order.order_status,
+            reservationCount: reservationResult.rows.length,
+            validReservationCount: reservationResult.rows.filter(
+              (reservation) => reservation.is_valid,
+            ).length,
+            expectedAmount,
+            actualAmount: session.amount_total,
+            expectedCurrency,
+            actualCurrency,
+            paymentIntentId,
+            checkoutSessionId: session.id,
+          }),
+        ],
+      );
+      const reconciliationCaseId =
+        caseResult.rows[0]?.reconciliation_case_id ??
+        (
+          await client.query<ReconciliationCaseRow>(
+            `
+            SELECT reconciliation_case_id
+            FROM payment_reconciliation_cases
+            WHERE payment_id = $1
+              AND case_status IN ('open', 'in_review', 'refund_pending')
+            ORDER BY created_at DESC
+            LIMIT 1
+            `,
+            [paymentId],
+          )
+        ).rows[0]?.reconciliation_case_id ??
+        null;
+
+      await this.markWebhookEventProcessed(client, event.id);
+
+      return {
+        received: true,
+        processed: true,
+        requiresReview: true,
+        reconciliationCaseId,
+      };
+    });
+  }
+
+  async recordAwaitingPaymentEvent(
+    event: Stripe.Event,
+    session: Stripe.Checkout.Session,
+    paymentId: string,
+    orderId: string,
+  ) {
+    return this.db.withTransaction(async (client) => {
+      const webhookEventId = await this.insertWebhookEvent(
+        client,
+        event,
+        paymentId,
+      );
+
+      if (!webhookEventId) {
+        return { received: true, duplicate: true };
+      }
+
+      const { payment } = await this.lockOrderAndPayment(
+        client,
+        paymentId,
+        orderId,
+      );
+
+      this.assertSessionMatchesPayment(payment, session);
+      await this.markWebhookEventProcessed(client, event.id);
+
+      return {
+        received: true,
+        awaitingPayment: payment.payment_status === 'pending',
+        ignored: payment.payment_status !== 'pending',
+      };
+    });
+  }
+
+  async handleCheckoutSessionFailure(
+    event: Stripe.Event,
+    session: Stripe.Checkout.Session,
+    paymentId: string,
+    orderId: string,
+    status: 'failed' | 'cancelled',
+  ) {
+    return this.db.withTransaction(async (client) => {
+      const webhookEventId = await this.insertWebhookEvent(
+        client,
+        event,
+        paymentId,
+      );
+
+      if (!webhookEventId) {
+        return { received: true, duplicate: true };
+      }
+
+      const { payment } = await this.lockOrderAndPayment(
+        client,
+        paymentId,
+        orderId,
+      );
+
+      this.assertSessionMatchesPayment(payment, session);
+
+      if (payment.payment_status === 'pending') {
+        await client.query(
+          `
+          UPDATE payments
+          SET
+            payment_status = $1,
+            failure_reason = $2,
+            updated_at = CURRENT_TIMESTAMP
+          WHERE payment_id = $3
+          `,
+          [
+            status,
+            status === 'cancelled'
+              ? 'Checkout Session expired'
+              : 'Asynchronous payment failed',
+            paymentId,
+          ],
+        );
+      }
+
+      await this.markWebhookEventProcessed(client, event.id);
+
+      return {
+        received: true,
+        processed: true,
+        ignored: payment.payment_status !== 'pending',
+      };
+    });
+  }
+
+  async handlePaymentAttemptFailure(
+    event: Stripe.Event,
+    paymentIntent: Stripe.PaymentIntent,
+    paymentId: string,
+    orderId: string,
+  ) {
+    return this.db.withTransaction(async (client) => {
+      const webhookEventId = await this.insertWebhookEvent(
+        client,
+        event,
+        paymentId,
+      );
+
+      if (!webhookEventId) {
+        return { received: true, duplicate: true };
+      }
+
+      const { payment } = await this.lockOrderAndPayment(
+        client,
+        paymentId,
+        orderId,
+      );
+
+      if (
+        payment.provider_payment_id &&
+        payment.provider_payment_id !== paymentIntent.id
+      ) {
+        throw new BadRequestException('PaymentIntent does not match payment');
+      }
+
+      if (payment.payment_status === 'captured') {
+        await this.markWebhookEventProcessed(client, event.id);
+        return { received: true, ignored: true };
+      }
+
+      await client.query(
+        `
+        UPDATE payments
+        SET
+          failure_reason = $1,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE payment_id = $2
+        `,
+        [
+          paymentIntent.last_payment_error?.message ?? 'Payment attempt failed',
+          paymentId,
+        ],
+      );
+
+      await this.markWebhookEventProcessed(client, event.id);
+      return { received: true, processed: true };
+    });
+  }
+
+  private async lockOrderAndPayment(
+    client: PoolClient,
+    paymentId: string,
+    orderId: string,
+  ) {
+    const orderResult = await client.query<OrderRow>(
+      `
+      SELECT order_id, order_status, total_amount, currency
+      FROM orders
+      WHERE order_id = $1
+      FOR UPDATE
+      `,
+      [orderId],
+    );
+
+    if (orderResult.rowCount === 0) {
+      throw new BadRequestException('Order not found');
+    }
+
+    const paymentResult = await client.query<PaymentRow>(
+      `
+      SELECT
+        payment_id,
+        payment_status,
+        provider_payment_id,
+        stripe_checkout_session_id,
+        currency
+      FROM payments
+      WHERE payment_id = $1
+        AND order_id = $2
+        AND payment_provider = 'stripe'
+      FOR UPDATE
+      `,
+      [paymentId, orderId],
+    );
+
+    if (paymentResult.rowCount === 0) {
+      throw new BadRequestException('Payment not found');
+    }
+
+    return {
+      order: orderResult.rows[0],
+      payment: paymentResult.rows[0],
+    };
+  }
+
+  private assertSessionMatchesPayment(
+    payment: PaymentRow,
+    session: Stripe.Checkout.Session,
+  ) {
+    if (payment.stripe_checkout_session_id !== session.id) {
+      throw new BadRequestException('Checkout Session does not match payment');
+    }
+  }
+
+  private async insertWebhookEvent(
+    client: PoolClient,
+    event: Stripe.Event,
+    paymentId: string,
+  ) {
+    const eventResult = await client.query<WebhookEventRow>(
+      `
       INSERT INTO webhook_events (
         payment_provider,
         provider_event_id,
@@ -29,116 +482,15 @@ export class StripeWebhookRepository {
       DO NOTHING
       RETURNING webhook_event_id
       `,
-        ['stripe', event.id, event.type, paymentId, JSON.stringify(event)],
-      );
+      ['stripe', event.id, event.type, paymentId, JSON.stringify(event)],
+    );
 
-      if (eventResult.rowCount === 0) {
-        return { received: true, duplicate: true };
-      }
+    return eventResult.rows[0]?.webhook_event_id ?? null;
+  }
 
-      const result = await client.query(
-        `
-      SELECT
-        p.payment_id,
-        p.order_id,
-        p.payment_status,
-        p.provider_payment_id,
-        p.stripe_checkout_session_id,
-        p.currency,
-        o.total_amount,
-        o.currency AS order_currency,
-        o.order_status
-      FROM payments p
-      JOIN orders o ON o.order_id = p.order_id
-      WHERE p.payment_id = $1
-        AND p.order_id = $2
-        AND p.payment_provider = 'stripe'
-      FOR UPDATE OF p, o
-      `,
-        [paymentId, orderId],
-      );
-
-      if (result.rowCount === 0) {
-        throw new BadRequestException('Payment or order not found');
-      }
-
-      const payment = result.rows[0];
-
-      if (payment.stripe_checkout_session_id !== session.id) {
-        throw new BadRequestException(
-          'Checkout Session does not match payment',
-        );
-      }
-
-      const expectedAmount = Math.round(Number(payment.total_amount) * 100);
-
-      if (
-        session.amount_total !== expectedAmount ||
-        session.currency?.toUpperCase() !==
-          payment.order_currency.toUpperCase() ||
-        payment.currency.toUpperCase() !== payment.order_currency.toUpperCase()
-      ) {
-        throw new BadRequestException('Payment amount or currency mismatch');
-      }
-
-      if (
-        !['pending', 'authorized', 'captured'].includes(payment.payment_status)
-      ) {
-        throw new BadRequestException(
-          `Cannot capture payment with status: ${payment.payment_status}`,
-        );
-      }
-
-      if (
-        payment.payment_status === 'captured' &&
-        payment.provider_payment_id !== paymentIntentId
-      ) {
-        throw new BadRequestException(
-          'Payment is already associated with another PaymentIntent',
-        );
-      }
-
-      if (payment.payment_status !== 'captured') {
-        await client.query(
-          `
-        UPDATE payments
-        SET
-          provider_payment_id = $1,
-          payment_status = 'captured',
-          captured_amount = $2,
-          updated_at = CURRENT_TIMESTAMP
-        WHERE payment_id = $3
-        `,
-          [paymentIntentId, Number(payment.total_amount), paymentId],
-        );
-      }
-
-      if (payment.order_status === 'pending') {
-        await client.query(
-          `
-        UPDATE orders
-        SET
-          order_status = 'confirmed',
-          updated_at = CURRENT_TIMESTAMP
-        WHERE order_id = $1
-          AND order_status = 'pending'
-        `,
-          [orderId],
-        );
-      }
-
-      await client.query(
-        `
-      UPDATE reservations
-      SET status = 'confirmed'
-      WHERE order_id = $1
-        AND status = 'active'
-      `,
-        [orderId],
-      );
-
-      await client.query(
-        `
+  private async markWebhookEventProcessed(client: PoolClient, eventId: string) {
+    await client.query(
+      `
       UPDATE webhook_events
       SET
         processing_status = 'processed',
@@ -146,10 +498,7 @@ export class StripeWebhookRepository {
       WHERE payment_provider = 'stripe'
         AND provider_event_id = $1
       `,
-        [event.id],
-      );
-
-      return { received: true, processed: true };
-    });
+      [eventId],
+    );
   }
 }

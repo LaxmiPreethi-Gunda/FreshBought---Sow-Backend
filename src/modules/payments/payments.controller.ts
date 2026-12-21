@@ -6,8 +6,6 @@ import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
 import { RbacGuard } from '../rbac/rbac.guard.js';
 import { RequirePermissions } from '../rbac/require-permissions.decorator.js';
 
-// Replace AuthGuard with your existing auth guard.
-
 @UseGuards(RbacGuard)
 @Controller('payments')
 export class PaymentsController {
@@ -19,7 +17,6 @@ export class PaymentsController {
     @Param('orderId') orderId: string,
     @Session() session: UserSession,
   ) {
-    //const userId = (req as Request & { user: { id: string } }).user.id;
     const userId = session.user.id;
     return this.paymentsService.createCheckout(orderId, userId);
   }

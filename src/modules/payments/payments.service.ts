@@ -23,7 +23,6 @@ export class PaymentsService {
   }
 
   async createCheckout(orderId: string, userId: string) {
-    //Fetch order from db
     const orderResult = await this.paymentRepository.createCheckout(
       orderId,
       userId,
@@ -51,22 +50,16 @@ export class PaymentsService {
       throw new BadRequestException('Unsupported currency');
     }
 
-    // Create payment attempt
-    const idempotencyKey = `checkout_${order.order_id}_${Date.now()}`;
-
-    const paymentResult = await this.paymentRepository.paymentAttempt(
+    const payment = await this.paymentRepository.getOrCreatePaymentAttempt(
       order.order_id,
       userId,
       'stripe',
       0,
       order.currency,
-      'pending',
-      idempotencyKey,
     );
 
-    const paymentId = paymentResult.rows[0].payment_id;
+    const paymentId = payment.payment_id;
 
-    //Create Stripe Checkout Session
     try {
       const session = await this.stripe.checkout.sessions.create(
         {
@@ -107,11 +100,10 @@ export class PaymentsService {
             '/checkout/cancel',
         },
         {
-          idempotencyKey,
+          idempotencyKey: payment.idempotency_key,
         },
       );
 
-      // store stripe checkout session ID
       await this.paymentRepository.storeSession(session.id, paymentId);
 
       return {
@@ -119,12 +111,9 @@ export class PaymentsService {
         checkoutUrl: session.url,
       };
     } catch (error) {
-      //failded payment
-
-      await this.paymentRepository.failedPayment(paymentId);
-
       throw new InternalServerErrorException(
         'Unable to create Stripe checkout',
+        { cause: error },
       );
     }
   }
