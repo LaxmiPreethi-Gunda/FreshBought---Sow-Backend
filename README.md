@@ -114,6 +114,17 @@ See [Authentication documentation](docs/AUTH-README.md) for the Better Auth
 configuration, routes, session flow, OAuth setup, database mappings,
 and verification plans.
 
+## Products and public catalog
+
+See [Products documentation](docs/PRODUCTS-README.md) for the product,
+variant, preparation-option, and public catalog endpoints, permissions, and
+pricing rules.
+
+## Support
+
+See [Support documentation](docs/SUPPORT-README.md) for the support case and
+message endpoints, customer/staff scoping, status transitions, and permissions.
+
 ## Role-based access control
 
 See [RBAC documentation](docs/RBAC-README.md) for role setup, database
