@@ -1,21 +1,56 @@
 import { betterAuth } from 'better-auth';
-import { Pool, QueryResultRow } from 'pg';
+import { emailOTP, phoneNumber } from 'better-auth/plugins';
+import { Pool } from 'pg';
 import {
   AccountFeilds,
   AddRoles,
+  isValidPhoneNumber,
+  MarkEmailVerified,
+  MarkPhoneVerified,
   Query,
   SessionFeilds,
   UsersFeilds,
   VerificationFeilds,
 } from './auth-helper.js';
+import {
+  buildOtpEmail,
+  buildOtpSms,
+  buildPasswordResetLinkEmail,
+} from './auth-templates.js';
+import { createEmailSender, type EmailSender } from './mailer.js';
+import { createSmsSender, type SmsSender } from './sms.js';
 
-export const createAuth = (pool: Pool, query: Query) => {
+const OTP_LENGTH = 6;
+const EMAIL_OTP_EXPIRES_IN_SECONDS = 5 * 60;
+const PHONE_OTP_EXPIRES_IN_SECONDS = 5 * 60;
+const PASSWORD_RESET_TOKEN_EXPIRES_IN_SECONDS = 60 * 60;
+const PHONE_OTP_ALLOWED_ATTEMPTS = 5;
+
+export interface CreateAuthOptions {
+  emailSender?: EmailSender;
+  smsSender?: SmsSender;
+  env?: NodeJS.ProcessEnv;
+}
+
+export const createAuth = (
+  pool: Pool,
+  query: Query,
+  options: CreateAuthOptions = {},
+) => {
+  const env = options.env ?? process.env;
+  const emailSender = options.emailSender ?? createEmailSender(env);
+  const smsSender = options.smsSender ?? createSmsSender(env);
+  const frontendUrl = (env.FRONTEND_URL ?? 'http://localhost:3000').replace(
+    /\/+$/,
+    '',
+  );
+
   return betterAuth({
     appName: 'FreshBought',
 
-    baseURL: process.env.BETTER_AUTH_URL,
+    baseURL: env.BETTER_AUTH_URL,
     basePath: '/api/auth',
-    secret: process.env.BETTER_AUTH_SECRET,
+    secret: env.BETTER_AUTH_SECRET,
 
     database: pool,
 
@@ -24,6 +59,9 @@ export const createAuth = (pool: Pool, query: Query) => {
         create: {
           after: async (user) => {
             await AddRoles(user, query);
+            if (user.emailVerified) {
+              await MarkEmailVerified(user.id, query);
+            }
           },
         },
       },
@@ -59,16 +97,98 @@ export const createAuth = (pool: Pool, query: Query) => {
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 8,
-      requireEmailVerification: false,
+      requireEmailVerification: true,
+      resetPasswordTokenExpiresIn: PASSWORD_RESET_TOKEN_EXPIRES_IN_SECONDS,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, token }) => {
+        const url = `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
+        const content = buildPasswordResetLinkEmail({
+          name: user.name,
+          url,
+          expiresInMinutes: PASSWORD_RESET_TOKEN_EXPIRES_IN_SECONDS / 60,
+        });
+        await emailSender.send({
+          to: user.email,
+          ...content,
+        });
+      },
+    },
+
+    emailVerification: {
+      sendOnSignUp: true,
+      sendOnSignIn: true,
+      autoSignInAfterVerification: true,
+      afterEmailVerification: async (user) => {
+        await MarkEmailVerified(user.id, query);
+      },
     },
 
     socialProviders: {
       google: {
-        clientId: process.env.GOOGLE_CLIENT_ID!,
-        clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+        clientId: env.GOOGLE_CLIENT_ID ?? '',
+        clientSecret: env.GOOGLE_CLIENT_SECRET ?? '',
       },
     },
 
-    trustedOrigins: [process.env.FRONTEND_URL!],
+    plugins: [
+      emailOTP({
+        otpLength: OTP_LENGTH,
+        expiresIn: EMAIL_OTP_EXPIRES_IN_SECONDS,
+        storeOTP: 'hashed',
+        overrideDefaultEmailVerification: true,
+        disableSignUp: true,
+        sendVerificationOTP: async ({ email, otp, type }) => {
+          const content = buildOtpEmail({
+            otp,
+            type,
+            expiresInMinutes: EMAIL_OTP_EXPIRES_IN_SECONDS / 60,
+          });
+          await emailSender.send({
+            to: email,
+            ...content,
+          });
+        },
+      }),
+      phoneNumber({
+        otpLength: OTP_LENGTH,
+        expiresIn: PHONE_OTP_EXPIRES_IN_SECONDS,
+        allowedAttempts: PHONE_OTP_ALLOWED_ATTEMPTS,
+        requireVerification: true,
+        phoneNumberValidator: isValidPhoneNumber,
+        schema: {
+          user: {
+            fields: {
+              phoneNumber: 'phone',
+              phoneNumberVerified: 'phone_verified',
+            },
+          },
+        },
+        sendOTP: async ({ phoneNumber, code }) => {
+          await smsSender.send({
+            to: phoneNumber,
+            body: buildOtpSms(
+              code,
+              'verification',
+              PHONE_OTP_EXPIRES_IN_SECONDS / 60,
+            ),
+          });
+        },
+        sendPasswordResetOTP: async ({ phoneNumber, code }) => {
+          await smsSender.send({
+            to: phoneNumber,
+            body: buildOtpSms(
+              code,
+              'password-reset',
+              PHONE_OTP_EXPIRES_IN_SECONDS / 60,
+            ),
+          });
+        },
+        callbackOnVerification: async ({ user }) => {
+          await MarkPhoneVerified(user.id, query);
+        },
+      }),
+    ],
+
+    trustedOrigins: env.FRONTEND_URL ? [env.FRONTEND_URL] : [],
   });
 };

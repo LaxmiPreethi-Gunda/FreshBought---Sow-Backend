@@ -15,6 +15,7 @@ CREATE TABLE users (
     avatar_url TEXT,
     email_verified BOOLEAN NOT NULL DEFAULT FALSE,
     email_verified_at TIMESTAMP,
+    phone_verified BOOLEAN NOT NULL DEFAULT FALSE,
     phone_verified_at TIMESTAMP,
     last_login_at TIMESTAMP,
     deleted_at TIMESTAMP,

@@ -37,6 +37,12 @@ export const VerificationFeilds = {
   updatedAt: 'updated_at',
 };
 
+export const E164_PHONE_NUMBER_PATTERN = /^\+[1-9]\d{6,14}$/;
+
+export function isValidPhoneNumber(phoneNumber: string): boolean {
+  return E164_PHONE_NUMBER_PATTERN.test(phoneNumber);
+}
+
 export async function AddRoles(user: User, query: Query) {
   await query(
     `
@@ -47,6 +53,28 @@ export async function AddRoles(user: User, query: Query) {
           ON CONFLICT (user_id, role_id) DO NOTHING
           `,
     [user.id],
+  );
+}
+
+export async function MarkEmailVerified(userId: string, query: Query) {
+  await query(
+    `
+          UPDATE users
+          SET email_verified_at = COALESCE(email_verified_at, CURRENT_TIMESTAMP)
+          WHERE id = $1
+          `,
+    [userId],
+  );
+}
+
+export async function MarkPhoneVerified(userId: string, query: Query) {
+  await query(
+    `
+          UPDATE users
+          SET phone_verified_at = CURRENT_TIMESTAMP
+          WHERE id = $1
+          `,
+    [userId],
   );
 }
 

@@ -13,6 +13,8 @@ import { DatabaseModule } from './database/database.module.js';
 import { RbacModule } from './modules/rbac/rbac.module.js';
 import { RbacShowProductModule } from './modules/rbac-show-product/rbac-show-product.module.js';
 import { PublicModule } from './modules/public/public.module.js';
+import { SupportModule } from './modules/support/support.module.js';
+import { ProductsModule } from './modules/products/products.module.js';
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
@@ -42,6 +44,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       }),
     }),
     PublicModule,
+    SupportModule,
+    ProductsModule,
   ],
 })
 export class AppModule implements NestModule {

@@ -11,6 +11,7 @@ CREATE TABLE users (
     avatar_url TEXT,
     email_verified BOOLEAN NOT NULL DEFAULT FALSE,
     email_verified_at TIMESTAMP,
+    phone_verified BOOLEAN NOT NULL DEFAULT FALSE,
     phone_verified_at TIMESTAMP,
     last_login_at TIMESTAMP,
     deleted_at TIMESTAMP,
@@ -103,7 +104,8 @@ CREATE TABLE products (
     base_price DECIMAL(10,2) NOT NULL,
     attributes JSONB DEFAULT '{}'::JSONB,
     is_available BOOLEAN DEFAULT TRUE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE variants (
@@ -126,6 +128,11 @@ CREATE TABLE prep_options (
     preparation_fee DECIMAL(10,2) DEFAULT 0,
     is_available BOOLEAN DEFAULT TRUE
 );
+
+CREATE INDEX idx_products_is_available ON products (is_available);
+CREATE INDEX idx_products_attributes_category ON products ((attributes->>'category'));
+CREATE INDEX idx_variants_product_id ON variants (product_id);
+CREATE INDEX idx_prep_options_product_id ON prep_options (product_id);
 
 CREATE TABLE suppliers (
     supplier_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
