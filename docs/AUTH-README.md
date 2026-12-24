@@ -324,9 +324,11 @@ POST /api/auth/phone-number/reset-password
 - `POST /api/auth/sign-out` — invalidates the active session. Discard cached
   user state on the client.
 - The frontend and backend must share compatible origins and credentials:
-  `FRONTEND_URL` must exactly match the frontend origin, CORS must allow
-  credentials (`main.ts` already enables this), and `BETTER_AUTH_URL` must be the
-  public backend origin.
+  CORS must allow credentials and `BETTER_AUTH_URL` must be the public backend
+  origin. Currently, for local integration, `main.ts` reflects any request
+  origin and Better Auth sets `trustedOrigins: ['*']` so login/signup work from
+  all origins; tighten both before production. `FRONTEND_URL` still controls
+  the origin used in password-reset link emails.
 
 ## OTP and rate-limit behavior
 

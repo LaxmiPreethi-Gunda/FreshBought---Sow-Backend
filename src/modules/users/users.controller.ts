@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Patch } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Patch, Post, ServiceUnavailableException } from '@nestjs/common';
+import { createHash } from 'node:crypto';
 import { UsersService } from './users.service.js';
 import { updateprofileSchema, type UpdateProfile } from './users.schemas.js';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
@@ -20,6 +21,26 @@ export class UsersController {
     @Body({ schema: updateprofileSchema }) body: UpdateProfile,
   ) {
     return this.usersService.updateOne(session.user.id, body);
+  }
+
+  @Post('/me/avatar-upload-signature')
+  createAvatarUploadSignature(@Session() session: UserSession) {
+    void session;
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const apiKey = process.env.CLOUDINARY_API_KEY;
+    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    if (!cloudName || !apiKey || !apiSecret) {
+      throw new ServiceUnavailableException(
+        'Profile image uploads are not configured yet. Set the Cloudinary cloud name, API key, and API secret on the backend.',
+      );
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+    const folder = 'freshbought/profiles';
+    const signature = createHash('sha1')
+      .update(`folder=${folder}&timestamp=${timestamp}${apiSecret}`)
+      .digest('hex');
+    return { cloudName, apiKey, timestamp, folder, signature };
   }
 
   @Delete('/me')

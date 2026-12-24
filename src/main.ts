@@ -9,7 +9,8 @@ async function bootstrap() {
   });
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.enableCors({
-    origin: process.env.FRONTEND_URL!,
+    // Temporary: reflect any request origin so login/signup work from all origins.
+    origin: true,
     credentials: true,
   });
   await app.listen(process.env.PORT ?? 5000);

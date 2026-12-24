@@ -137,6 +137,10 @@ export const createAuth = (
         storeOTP: 'hashed',
         overrideDefaultEmailVerification: true,
         disableSignUp: true,
+        changeEmail: {
+          enabled: true,
+          verifyCurrentEmail: true,
+        },
         sendVerificationOTP: async ({ email, otp, type }) => {
           const content = buildOtpEmail({
             otp,
@@ -189,6 +193,7 @@ export const createAuth = (
       }),
     ],
 
-    trustedOrigins: env.FRONTEND_URL ? [env.FRONTEND_URL] : [],
+    // Temporary: allow login/signup and other auth calls from any origin.
+    trustedOrigins: ['*'],
   });
 };
