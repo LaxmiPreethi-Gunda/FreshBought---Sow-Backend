@@ -1,4 +1,5 @@
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { emailOTP, phoneNumber } from 'better-auth/plugins';
 import { Pool } from 'pg';
 import {
@@ -57,6 +58,31 @@ export const createAuth = (
     databaseHooks: {
       user: {
         create: {
+          before: async (user, context) => {
+            const callbackParams = context?.params as
+              Record<string, unknown> | undefined;
+            const isGoogleOAuthSignup =
+              context?.path === '/callback/:id' &&
+              callbackParams?.id === 'google';
+            if (!isGoogleOAuthSignup) return;
+
+            const invitation = await query(
+              `SELECT 1
+               FROM employee_invitations
+               WHERE LOWER(email) = LOWER($1)
+                 AND accepted_at IS NULL
+                 AND expires_at > CURRENT_TIMESTAMP
+               LIMIT 1`,
+              [user.email],
+            );
+            if (invitation.rowCount === 0) {
+              throw new APIError('FORBIDDEN', {
+                code: 'SIGNUP_DISABLED',
+                message:
+                  'Google sign-in is available to existing members and active invitees only.',
+              });
+            }
+          },
           after: async (user) => {
             await AddRoles(user, query);
             if (user.emailVerified) {
@@ -75,6 +101,10 @@ export const createAuth = (
     session: {
       modelName: 'session',
       fields: SessionFeilds,
+      // Better Auth is shared by the storefront and worker portal, so keep the
+      // same one-day session lifetime for all signed-in accounts.
+      expiresIn: 60 * 60 * 24,
+      updateAge: 60 * 60 * 24,
     },
 
     account: {

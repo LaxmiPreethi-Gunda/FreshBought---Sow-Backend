@@ -15,6 +15,8 @@ import { RbacShowProductModule } from './modules/rbac-show-product/rbac-show-pro
 import { PublicModule } from './modules/public/public.module.js';
 import { SupportModule } from './modules/support/support.module.js';
 import { ProductsModule } from './modules/products/products.module.js';
+import { WorkerInvitationsModule } from './modules/worker-invitations/worker-invitations.module.js';
+import { WorkerStaffModule } from './modules/worker-staff/worker-staff.module.js';
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
@@ -46,6 +48,8 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     PublicModule,
     SupportModule,
     ProductsModule,
+    WorkerInvitationsModule,
+    WorkerStaffModule,
   ],
 })
 export class AppModule implements NestModule {

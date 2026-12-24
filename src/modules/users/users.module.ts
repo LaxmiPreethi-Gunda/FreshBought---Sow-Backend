@@ -4,9 +4,10 @@ import { UsersController } from './users.controller.js';
 import { UsersService } from './users.service.js';
 import { DatabaseModule } from '../../database/database.module.js';
 import { UsersRepository } from './users.repository.js';
+import { RbacModule } from '../rbac/rbac.module.js';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, RbacModule],
   controllers: [UsersController],
   providers: [
     UsersService,

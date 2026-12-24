@@ -18,7 +18,7 @@ export const RESOURCES = [
 export type Resource = (typeof RESOURCES)[number];
 
 export type Action =
-  'read' | 'create' | 'update' | 'delete' | 'cancel' | 'assign';
+  'read' | 'create' | 'update' | 'delete' | 'cancel' | 'assign' | 'remove';
 
 export type Permission = `${Resource}:${Action}`;
 

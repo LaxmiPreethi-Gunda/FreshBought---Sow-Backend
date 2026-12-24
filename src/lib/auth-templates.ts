@@ -22,6 +22,12 @@ interface PasswordResetLinkEmailInput {
   expiresInMinutes: number;
 }
 
+interface WorkerInvitationEmailInput {
+  role: 'staff' | 'driver';
+  url: string;
+  expiresInHours: number;
+}
+
 const OTP_COPY: Record<
   EmailOtpType,
   { subject: string; heading: string; intro: string }
@@ -159,6 +165,40 @@ export function buildPasswordResetLinkEmail({
     subject: 'Reset your FreshBought password',
     html,
     text,
+  };
+}
+
+export function buildWorkerInvitationEmail({
+  role,
+  url,
+  expiresInHours,
+}: WorkerInvitationEmailInput): EmailContent {
+  const roleLabel = role === 'driver' ? 'delivery team' : 'staff team';
+  const safeUrl = escapeHtml(url);
+  const html = wrapEmailHtml({
+    heading: 'You are invited to the FreshBought team',
+    bodyHtml: `
+      <p style="margin:0 0 16px;font-size:15px;line-height:1.6;">You have been invited to join the FreshBought ${roleLabel}.</p>
+      <p style="margin:0 0 20px;font-size:15px;line-height:1.6;">Accept your invitation to create a team account and open the worker portal.</p>
+      <p style="margin:0 0 20px;text-align:center;"><a href="${safeUrl}" style="display:inline-block;padding:12px 24px;background-color:#087f78;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;">Accept invitation</a></p>
+      <p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#4b5563;">If the button does not work, copy this link into your browser:</p>
+      <p style="margin:0 0 20px;font-size:12px;line-height:1.6;word-break:break-all;"><a href="${safeUrl}" style="color:#087f78;">${safeUrl}</a></p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#4b5563;">This invitation can be used once and expires in ${expiresInHours} hours. If you were not expecting it, you can ignore this email.</p>
+    `,
+  });
+
+  return {
+    subject: 'Your FreshBought team invitation',
+    html,
+    text: [
+      `You have been invited to join the FreshBought ${roleLabel}.`,
+      '',
+      'Accept your invitation to create a team account and open the worker portal:',
+      url,
+      '',
+      `This invitation can be used once and expires in ${expiresInHours} hours.`,
+      'If you were not expecting it, you can ignore this email.',
+    ].join('\n'),
   };
 }
 

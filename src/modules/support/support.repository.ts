@@ -124,7 +124,7 @@ const caseSelectColumns = `
   sc.resolved_at,
   sc.updated_at,
   (
-    SELECT COUNT(*)::int
+    SELECT (CASE WHEN LENGTH(BTRIM(sc.description)) > 0 THEN 1 ELSE 0 END + COUNT(*))::int
     FROM support_case_messages scm
     WHERE scm.support_case_id = sc.support_case_id
   ) AS message_count
@@ -371,6 +371,18 @@ export class SupportRepository {
     }
 
     const messages = await this.getMessages(caseId);
+    if (row.description.trim()) {
+      messages.unshift({
+        message_id: `opening-${row.support_case_id}`,
+        support_case_id: row.support_case_id,
+        sender_user_id: row.user_id,
+        sender_name: row.user_name,
+        sender_email: row.user_email,
+        message: row.description,
+        attachment_url: null,
+        sent_at: row.opened_at,
+      });
+    }
     return {
       ...mapSupportCase(row),
       messages,

@@ -11,16 +11,25 @@ import { createHash } from 'node:crypto';
 import { UsersService } from './users.service.js';
 import { updateprofileSchema, type UpdateProfile } from './users.schemas.js';
 import { Session, type UserSession } from '@thallesp/nestjs-better-auth';
+import { RbacService } from '../rbac/rbac.service.js';
 
 @Controller('users')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly rbacService: RbacService,
+  ) {}
 
   @Get('/me')
   getMe(@Session() session: UserSession) {
     return {
       user: session.user,
     };
+  }
+
+  @Get('/me/access')
+  getMyAccess(@Session() session: UserSession) {
+    return this.rbacService.getUserPermissions(session.user.id);
   }
 
   @Patch('/me')

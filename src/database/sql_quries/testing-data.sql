@@ -152,7 +152,7 @@ SELECT role_id, role_name
 FROM roles;
 
 INSERT INTO user_roles (user_id,role_id)
-VALUES('49a9ada8-7cb2-4b97-8f16-b359af034e27','9ed146fd-5d48-4b47-a2ca-cc2e1df283ab');
+VALUES('6aa9e875-f2a7-4bdb-b1cb-615d716cc718','1685b11e-a912-4098-89e7-3c4211f110e3');
 
 SELECT u.email, r.role_name
 FROM users u
