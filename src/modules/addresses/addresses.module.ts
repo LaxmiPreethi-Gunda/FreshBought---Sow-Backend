@@ -10,6 +10,12 @@ import { RbacService } from '../rbac/rbac.service.js';
 @Module({
   imports: [DatabaseModule],
   controllers: [AddressesController],
-  providers: [AddressesService, AddressesRepository,RbacGuard,RbacRepository,RbacService],
+  providers: [
+    AddressesService,
+    AddressesRepository,
+    RbacGuard,
+    RbacRepository,
+    RbacService,
+  ],
 })
 export class AddressesModule {}

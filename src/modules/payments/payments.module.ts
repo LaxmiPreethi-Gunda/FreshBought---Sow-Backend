@@ -21,7 +21,7 @@ import { RbacService } from '../rbac/rbac.service.js';
     StripeWebhookService,
     RbacGuard,
     RbacRepository,
-    RbacService
+    RbacService,
   ],
 })
 export class PaymentsModule {}
