@@ -7,6 +7,7 @@ import { DatabaseService } from '../../database/database.service.js';
 import { CartService } from '../cart/cart.service.js';
 import { OrdersRepository } from './orders.repository.js';
 import { PaymentsService } from '../payments/payments.service.js';
+import { ReservationsService } from '../reservations/reservations.service.js';
 import type {
   ReserveOrderDto,
   AdjustOrderDto,
@@ -20,6 +21,7 @@ export class OrdersService {
     private readonly cartService: CartService,
     private readonly ordersRepository: OrdersRepository,
     private readonly paymentsService: PaymentsService,
+    private readonly reservationsService: ReservationsService,
   ) {}
 
   async reserveOrder(userId: string, dto: ReserveOrderDto) {
@@ -39,29 +41,89 @@ export class OrdersService {
     const taxAmount = 0;
     const estimatedSubtotal = cart.estimatedSubtotal;
     const totalAmount = estimatedSubtotal + deliveryFee + taxAmount;
-
-    const result = await this.ordersRepository.createOrder(
-      userId,
-      dto.addressId,
-      dto.slotId ?? null,
-      estimatedSubtotal,
-      deliveryFee,
-      taxAmount,
-      totalAmount,
-      cart.currency,
-      dto.deliveryInstructions ?? null,
+    const ttlMinutes = Number(
+      process.env.ORDER_RESERVATION_TTL_MINUTES ?? 1440,
     );
 
-    const order = result.rows[0];
+    const order = await this.db.withTransaction(async (client) => {
+      const orderResult = await client.query(
+        `
+        INSERT INTO orders (
+          order_number,
+          user_id,
+          address_id,
+          slot_id,
+          order_status,
+          estimated_subtotal,
+          final_subtotal,
+          delivery_fee,
+          tax_amount,
+          total_amount,
+          currency,
+          delivery_address_snapshot
+        )
+        VALUES (
+          'FB-' || to_char(CURRENT_TIMESTAMP, 'YYYYMMDDHH24MISS') || '_' || substr(gen_random_uuid()::text, 1, 8),
+          $1, $2, $3, 'pending_review', $4, NULL, $5, $6, $7, $8, $9
+        )
+        RETURNING order_id, order_number, order_status, estimated_subtotal,
+          final_subtotal, delivery_fee, tax_amount, total_amount, currency,
+          placed_at, updated_at
+        `,
+        [
+          userId,
+          dto.addressId,
+          dto.slotId ?? null,
+          estimatedSubtotal,
+          deliveryFee,
+          taxAmount,
+          totalAmount,
+          cart.currency,
+          JSON.stringify({ deliveryInstructions: dto.deliveryInstructions ?? null }),
+        ],
+      );
 
-    await this.ordersRepository.createOrderItems(order.order_id, cart.items);
+      const createdOrder = orderResult.rows[0];
 
-    // Convert cart to converted status so it's linked to the order
-    await this.db.withTransaction(async (client) => {
+      for (const item of cart.items) {
+        await client.query(
+          `INSERT INTO order_items (
+            order_id, product_id, prep_option_id, product_name_snapshot,
+            sku_snapshot, requested_quantity, estimated_weight,
+            estimated_unit_price, preparation_fee, line_total
+          ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+          [
+            createdOrder.order_id,
+            item.productId,
+            item.prepOptionId,
+            item.name,
+            item.sku,
+            item.quantity,
+            item.quantity,
+            item.unitPrice,
+            item.prepFee,
+            item.lineEstimate,
+          ],
+        );
+      }
+
+      await this.reservationsService.reserve(client, {
+        userId,
+        orderId: createdOrder.order_id,
+        items: cart.items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
+        idempotencyKey: `order:${createdOrder.order_id}`,
+        ttlMinutes,
+      });
+
       await client.query(
         `UPDATE carts SET status = 'converted', updated_at = CURRENT_TIMESTAMP WHERE user_id = $1 AND status = 'active'`,
         [userId],
       );
+
+      return createdOrder;
     });
 
     return {
@@ -221,7 +283,32 @@ export class OrdersService {
   }
 
   async cancelOrder(orderId: string, userId: string) {
-    return this.ordersRepository.cancelOrder(orderId, userId);
+    return this.db.withTransaction(async (client) => {
+      const result = await client.query(
+        `
+        UPDATE orders
+        SET order_status = 'cancelled',
+            updated_at = CURRENT_TIMESTAMP
+        WHERE order_id = $1 AND user_id = $2
+          AND order_status IN ('pending_review', 'price_adjusted')
+        RETURNING order_id, order_status, updated_at
+        `,
+        [orderId, userId],
+      );
+
+      if (result.rowCount === 0) {
+        throw new BadRequestException('Order cannot be cancelled');
+      }
+
+      await this.reservationsService.release(
+        client,
+        { orderId },
+        'cancelled',
+        userId,
+      );
+
+      return result.rows[0];
+    });
   }
 
   async proceedToPayment(orderId: string, userId: string) {

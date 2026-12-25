@@ -33,6 +33,18 @@ export class PaymentsController {
   }
 
   @RequirePermissions('payments:read')
+  @Post('verify-session/:sessionId')
+  async verifySession(
+    @Param('sessionId') sessionId: string,
+    @Session() session: UserSession,
+  ) {
+    return this.paymentsService.verifyCheckoutSession(
+      sessionId,
+      session.user.id,
+    );
+  }
+
+  @RequirePermissions('payments:read')
   @Get('status/:paymentId')
   async paymentStatus(
     @Param('paymentId') paymentId: string,
