@@ -243,7 +243,16 @@ export class PaymentsService {
     }
   }
 
-  async verifyCheckoutSession(sessionId: string, userId: string) {
+  async verifyCheckoutSession(
+    sessionId: string,
+    userId: string,
+  ): Promise<{
+    verified: boolean;
+    paymentStatus: string;
+    orderStatus?: string;
+    orderId: string;
+    paymentId: string;
+  }> {
     let session: Stripe.Checkout.Session;
     try {
       session = await this.stripe.checkout.sessions.retrieve(sessionId);
@@ -263,7 +272,7 @@ export class PaymentsService {
     if (session.payment_status !== 'paid') {
       return {
         verified: false,
-        paymentStatus: session.payment_status,
+        paymentStatus: String(session.payment_status),
         orderId,
         paymentId,
       };

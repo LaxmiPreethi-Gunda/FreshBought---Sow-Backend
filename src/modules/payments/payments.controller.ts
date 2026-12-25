@@ -37,7 +37,13 @@ export class PaymentsController {
   async verifySession(
     @Param('sessionId') sessionId: string,
     @Session() session: UserSession,
-  ) {
+  ): Promise<{
+    verified: boolean;
+    paymentStatus: string;
+    orderStatus?: string;
+    orderId: string;
+    paymentId: string;
+  }> {
     return this.paymentsService.verifyCheckoutSession(
       sessionId,
       session.user.id,
