@@ -106,6 +106,34 @@ VALUES (
 )
 ON CONFLICT (order_id) DO NOTHING;
 
+-- Seed a backend-owned pending payment so the worker payments screen has a
+-- real database row to display and the matching test customer can continue
+-- through Stripe test checkout. Re-running this file leaves the attempt intact.
+INSERT INTO payments (
+    order_id,
+    user_id,
+    payment_provider,
+    authorized_amount,
+    captured_amount,
+    refunded_amount,
+    currency,
+    payment_status,
+    idempotency_key
+)
+SELECT
+    o.order_id,
+    o.user_id,
+    'stripe',
+    0,
+    0,
+    0,
+    o.currency,
+    'pending',
+    'test-fixture-payment-TEST-STRIPE-009'
+FROM orders o
+WHERE o.order_number = 'TEST-STRIPE-009'
+ON CONFLICT (idempotency_key) DO NOTHING;
+
 SELECT
     order_id,
     user_id,

@@ -43,7 +43,11 @@ CREATE TABLE orders (
     slot_id UUID REFERENCES slots(slot_id),
     order_status VARCHAR(25) DEFAULT 'pending'
         CHECK (order_status IN (
-            'pending',
+            'pending',           
+            'pending_review',
+            'price_adjusted',           
+            'ready_for_payment',
+            'payment_pending',
             'confirmed',
             'processing',
             'ready',
@@ -96,3 +100,4 @@ CREATE TABLE order_items (
         CHECK (line_total >= 0),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+

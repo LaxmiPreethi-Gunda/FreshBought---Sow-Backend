@@ -93,11 +93,85 @@ export class PaymentsService {
 
           success_url:
             `${this.configService.getOrThrow('FRONTEND_URL')}` +
-            '/checkout/success?session_id={CHECKOUT_SESSION_ID}',
+            `/checkout/success?session_id={CHECKOUT_SESSION_ID}&order_id=${encodeURIComponent(orderId)}&payment_id=${encodeURIComponent(paymentId)}`,
 
           cancel_url:
             `${this.configService.getOrThrow('FRONTEND_URL')}` +
-            '/checkout/cancel',
+            `/checkout/cancel?order_id=${encodeURIComponent(orderId)}`,
+        },
+        {
+          idempotencyKey: payment.idempotency_key,
+        },
+      );
+
+      await this.paymentRepository.storeSession(session.id, paymentId);
+
+      return {
+        paymentId,
+        checkoutUrl: session.url,
+      };
+    } catch (error) {
+      throw new InternalServerErrorException(
+        'Unable to create Stripe checkout',
+        { cause: error },
+      );
+    }
+  }
+
+  async createStripeCheckout(
+    orderId: string,
+    userId: string,
+    amountInCents: number,
+    currency: string,
+  ) {
+    const payment = await this.paymentRepository.getOrCreatePaymentAttempt(
+      orderId,
+      userId,
+      'stripe',
+      amountInCents / 100,
+      currency,
+    );
+
+    const paymentId = payment.payment_id;
+
+    try {
+      const session = await this.stripe.checkout.sessions.create(
+        {
+          mode: 'payment',
+
+          line_items: [
+            {
+              price_data: {
+                currency,
+                product_data: {
+                  name: `FreshBought Order`,
+                  description: `Order ${orderId}`,
+                },
+                unit_amount: amountInCents,
+              },
+              quantity: 1,
+            },
+          ],
+
+          metadata: {
+            orderId,
+            paymentId,
+          },
+
+          payment_intent_data: {
+            metadata: {
+              orderId,
+              paymentId,
+            },
+          },
+
+          success_url:
+            `${this.configService.getOrThrow('FRONTEND_URL')}` +
+            `/checkout/success?session_id={CHECKOUT_SESSION_ID}&order_id=${encodeURIComponent(orderId)}&payment_id=${encodeURIComponent(paymentId)}`,
+
+          cancel_url:
+            `${this.configService.getOrThrow('FRONTEND_URL')}` +
+            `/checkout/cancel?order_id=${encodeURIComponent(orderId)}`,
         },
         {
           idempotencyKey: payment.idempotency_key,

@@ -50,7 +50,11 @@ export class PaymentRepository {
         throw new NotFoundException('Order not found');
       }
 
-      if (orderResult.rows[0].order_status !== 'pending') {
+      if (
+        !['pending', 'ready_for_payment', 'payment_pending'].includes(
+          orderResult.rows[0].order_status,
+        )
+      ) {
         throw new BadRequestException('Order is not available for checkout');
       }
 
@@ -107,6 +111,35 @@ export class PaymentRepository {
         WHERE payment_id = $2
         `,
       [session_Id, payment_Id],
+    );
+  }
+
+  async getPaymentById(paymentId: string, userId: string) {
+    return this.db.query(
+      `
+      SELECT payment_id, order_id, user_id, payment_provider,
+        provider_payment_id, payment_status, authorized_amount,
+        captured_amount, refunded_amount, currency, idempotency_key
+      FROM payments
+      WHERE payment_id = $1 AND user_id = $2
+      `,
+      [paymentId, userId],
+    );
+  }
+
+  async listPayments(limit: number = 50, offset: number = 0) {
+    return this.db.query(
+      `
+      SELECT p.payment_id, p.order_id, p.user_id, p.payment_provider,
+        p.provider_payment_id, p.payment_status, p.authorized_amount,
+        p.captured_amount, p.refunded_amount, p.currency, p.created_at,
+        u.email
+      FROM payments p
+      JOIN users u ON u.id = p.user_id
+      ORDER BY p.created_at DESC
+      LIMIT $1 OFFSET $2
+      `,
+      [limit, offset],
     );
   }
 }

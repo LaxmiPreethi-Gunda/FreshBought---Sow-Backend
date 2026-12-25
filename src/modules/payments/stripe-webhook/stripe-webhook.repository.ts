@@ -116,7 +116,7 @@ export class StripeWebhookRepository {
         payment.currency?.toUpperCase() === expectedCurrency &&
         actualCurrency === expectedCurrency;
       const reservationsAreValid =
-        reservationResult.rows.length > 0 &&
+        reservationResult.rows.length === 0 ||
         reservationResult.rows.every((reservation) => reservation.is_valid);
       const paymentStateAllowsFulfillment = ![
         'partially_refunded',
@@ -157,7 +157,9 @@ export class StripeWebhookRepository {
       }
 
       const canConfirmOrder =
-        order.order_status === 'pending' &&
+        ['pending', 'ready_for_payment', 'payment_pending'].includes(
+          order.order_status,
+        ) &&
         reservationsAreValid &&
         amountMatches &&
         currencyMatches &&
@@ -171,7 +173,7 @@ export class StripeWebhookRepository {
             order_status = 'confirmed',
             updated_at = CURRENT_TIMESTAMP
           WHERE order_id = $1
-            AND order_status = 'pending'
+            AND order_status IN ('pending', 'ready_for_payment', 'payment_pending')
           `,
           [orderId],
         );
@@ -196,10 +198,12 @@ export class StripeWebhookRepository {
         : !currencyMatches
           ? 'currency_mismatch'
           : !paymentStateAllowsFulfillment
-            ? 'payment_state_not_fulfillable'
-            : order.order_status !== 'pending'
-              ? 'order_not_payable'
-              : 'reservations_unavailable';
+          ? 'payment_state_not_fulfillable'
+          : !['pending', 'ready_for_payment', 'payment_pending'].includes(
+                order.order_status,
+              )
+            ? 'order_not_payable'
+            : 'reservations_unavailable';
 
       const caseResult = await client.query<ReconciliationCaseRow>(
         `
@@ -341,6 +345,18 @@ export class StripeWebhookRepository {
             paymentId,
           ],
         );
+
+        await client.query(
+          `
+          UPDATE orders
+          SET
+            order_status = 'ready_for_payment',
+            updated_at = CURRENT_TIMESTAMP
+          WHERE order_id = $1
+            AND order_status = 'payment_pending'
+          `,
+          [orderId],
+        );
       }
 
       await this.markWebhookEventProcessed(client, event.id);
@@ -407,6 +423,108 @@ export class StripeWebhookRepository {
     });
   }
 
+  async handleRefundUpdated(
+    event: Stripe.Event,
+    refund: Stripe.Refund,
+    paymentIntentId: string,
+  ) {
+    return this.db.withTransaction(async (client) => {
+      const webhookEventId = await this.insertWebhookEvent(client, event, null);
+
+      if (!webhookEventId) {
+        return { received: true, duplicate: true };
+      }
+
+      const paymentResult = await client.query(
+        `
+        SELECT payment_id, order_id, payment_status, refunded_amount
+        FROM payments
+        WHERE provider_payment_id = $1
+          AND payment_provider = 'stripe'
+        FOR UPDATE
+        `,
+        [paymentIntentId],
+      );
+
+      if (paymentResult.rowCount === 0) {
+        await this.markWebhookEventProcessed(client, event.id);
+        return { received: true, ignored: true };
+      }
+
+      const payment = paymentResult.rows[0];
+
+      const existingRefund = await client.query(
+        `
+        SELECT refund_id, refund_status
+        FROM refunds
+        WHERE provider_refund_id = $1
+        `,
+        [refund.id],
+      );
+
+      if (existingRefund.rowCount !== 0) {
+        await this.markWebhookEventProcessed(client, event.id);
+        return { received: true, duplicate: true };
+      }
+
+      const refundResult = await client.query(
+        `
+        INSERT INTO refunds (
+          payment_id,
+          order_id,
+          provider_refund_id,
+          refund_amount,
+          refund_reason,
+          refund_status,
+          idempotency_key,
+          processed_at
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        RETURNING refund_id, refund_status, provider_refund_id
+        `,
+        [
+          payment.payment_id,
+          payment.order_id,
+          refund.id,
+          refund.amount / 100,
+          refund.reason ?? null,
+          refund.status,
+          `webhook_${event.id}`,
+          refund.status !== 'pending' ? new Date().toISOString() : null,
+        ],
+      );
+
+      if (
+        refund.status === 'succeeded' ||
+        refund.status === 'failed' ||
+        refund.status === 'canceled'
+      ) {
+        await client.query(
+          `
+          UPDATE payments
+          SET refunded_amount = COALESCE(refunded_amount, 0) + $1,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE payment_id = $2
+            AND payment_status IN ('captured', 'partially_refunded')
+          `,
+          [
+            refund.status === 'succeeded' ? refund.amount / 100 : 0,
+            payment.payment_id,
+          ],
+        );
+      }
+
+      await this.markWebhookEventProcessed(client, event.id);
+
+      return {
+        received: true,
+        processed: true,
+        refundId: refundResult.rows[0].refund_id,
+        refundStatus: refund.status,
+      };
+    });
+  }
+
   private async lockOrderAndPayment(
     client: PoolClient,
     paymentId: string,
@@ -465,7 +583,7 @@ export class StripeWebhookRepository {
   private async insertWebhookEvent(
     client: PoolClient,
     event: Stripe.Event,
-    paymentId: string,
+    paymentId: string | null,
   ) {
     const eventResult = await client.query<WebhookEventRow>(
       `

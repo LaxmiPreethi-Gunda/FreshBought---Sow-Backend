@@ -47,6 +47,25 @@ export class StripeWebhookService {
       );
     }
 
+    if (event.type === 'charge.refunded') {
+      const refund = event.data.object as unknown as Stripe.Refund;
+
+      const paymentIntentId =
+        typeof refund.payment_intent === 'string'
+          ? refund.payment_intent
+          : refund.payment_intent?.id;
+
+      if (!paymentIntentId) {
+        throw new BadRequestException('Missing payment intent on refund');
+      }
+
+      return this.stripeWebhookRepository.handleRefundUpdated(
+        event,
+        refund,
+        paymentIntentId,
+      );
+    }
+
     const checkoutSessionEvents = [
       'checkout.session.completed',
       'checkout.session.expired',

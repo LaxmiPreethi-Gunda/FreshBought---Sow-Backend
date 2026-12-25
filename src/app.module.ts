@@ -11,12 +11,18 @@ import { RawBodyMiddleware } from './middleware/raw-boyd-req.js';
 import { DatabaseService } from './database/database.service.js';
 import { DatabaseModule } from './database/database.module.js';
 import { RbacModule } from './modules/rbac/rbac.module.js';
-import { RbacShowProductModule } from './modules/rbac-show-product/rbac-show-product.module.js';
 import { PublicModule } from './modules/public/public.module.js';
 import { SupportModule } from './modules/support/support.module.js';
 import { ProductsModule } from './modules/products/products.module.js';
 import { WorkerInvitationsModule } from './modules/worker-invitations/worker-invitations.module.js';
 import { WorkerStaffModule } from './modules/worker-staff/worker-staff.module.js';
+import { CatalogueModule } from './modules/catalogue/catalogue.module.js';
+import { CatalogueAdminModule } from './modules/catalogue-admin/admin.module.js';
+import { CartModule } from './modules/cart/cart.module.js';
+import { OrdersModule } from './modules/orders/orders.module.js';
+import { InventoryModule } from './modules/inventory/inventory.module.js';
+import { ReservationsModule } from './modules/reservations/reservations.module.js';
+import { FulfilmentModule } from './modules/fulfilment/fulfilment.module.js';
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
@@ -32,7 +38,6 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AddressesModule,
     OAuthModule,
     RbacModule,
-    RbacShowProductModule,
     AuthModule.forRootAsync({
       imports: [DatabaseModule],
       inject: [DatabaseService],
@@ -50,6 +55,15 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     ProductsModule,
     WorkerInvitationsModule,
     WorkerStaffModule,
+    //Ported from freshbought-api
+    CatalogueModule,
+    CatalogueAdminModule,
+    CartModule,
+    //Ported from freshbought-inventory-fulfilment
+    InventoryModule,
+    ReservationsModule,
+    FulfilmentModule,
+    OrdersModule,
   ],
 })
 export class AppModule implements NestModule {

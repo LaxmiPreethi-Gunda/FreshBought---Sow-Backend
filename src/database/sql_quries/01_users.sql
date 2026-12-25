@@ -29,12 +29,12 @@ CREATE TABLE users (
 --     contact_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 --     user_id UUID NOT NULL REFERENCES users(id)
 --         ON DELETE CASCADE,
---     contact_type VARCHAR(10) NOT NULL
+--     contact_type VARCHAR(50) NOT NULL
 --         CHECK (contact_type IN ('email', 'phone')),
 --     contact_value VARCHAR(255) NOT NULL,
 --     is_verified BOOLEAN DEFAULT FALSE,
 --     verified_at TIMESTAMP,
---     UNIQUE (user_id, contact_type, contact_value)
+--     UNIQUE (user_id, contact_type)
 -- );
 
 --Stores available roles and their permission sets.
@@ -169,7 +169,7 @@ VALUES
         "products": ["read", "create", "update"],
         "orders": ["read", "update"],
         "inventory": ["read", "update"],
-        "deliveries": ["read"]
+        "deliveries": ["read"],\n        "payments": ["read"],\n        "refunds": ["create"],\n        "orders": ["read", "create", "update", "cancel"]
     }'::jsonb
 ),
 
@@ -181,9 +181,7 @@ VALUES
         "orders": ["read", "create", "update", "delete"],
         "products": ["read", "create", "update", "delete"],
         "inventory": ["read", "create", "update", "delete"],
-        "deliveries": ["read", "create", "update", "delete"],
-        "users": ["read", "create", "update", "delete"],
-        "roles": ["read", "create", "update", "delete"]
+        "deliveries": ["read", "create", "update", "delete"],\n        "users": ["read", "create", "update", "delete"],\n        "roles": ["read", "create", "update", "delete"],\n        "payments": ["read"],\n        "refunds": ["create"],\n        "orders": ["read", "create", "update", "cancel"]
     }'::jsonb
 ),
 
@@ -196,3 +194,5 @@ VALUES
 )
 
 ON CONFLICT (role_name) DO NOTHING;
+
+
